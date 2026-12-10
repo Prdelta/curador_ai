@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Entorno
+.env
+.env.local
+
+# Datos y vector store
+data/vectorstore/
+data/*.sqlite3
+data/*.sqlite3-wal
+data/*.sqlite3-shm
+data/golden_set/results_*.json
+data/reports/
+logs/*.log
+
+# pytest
+.pytest_cache/
+.pytest_tmp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store

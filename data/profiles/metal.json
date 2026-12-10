@@ -1,0 +1,7 @@
+{
+  "material": "metal",
+  "temperature_c": {"min": 18, "max": 24, "source": "ICOM-CC"},
+  "humidity_pct": {"min": 35, "max": 55, "source": "ICOM-CC"},
+  "light": {"max": 300, "unit": "lux", "source": "ISO 11799"},
+  "notes": "Controlar HR para evitar corrosión."
+}

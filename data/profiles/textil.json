@@ -1,0 +1,7 @@
+{
+  "material": "textil",
+  "temperature_c": {"min": 18, "max": 24, "source": "ICOM-CC"},
+  "humidity_pct": {"min": 45, "max": 55, "source": "ICOM-CC"},
+  "light": {"max": 50, "unit": "lux", "source": "ISO 11799"},
+  "notes": "Fibras naturales sensibles a la luz y la humedad."
+}

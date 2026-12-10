@@ -1,0 +1,7 @@
+{
+  "material": "madera",
+  "temperature_c": {"min": 18, "max": 24, "source": "ICOM-CC"},
+  "humidity_pct": {"min": 40, "max": 60, "source": "ICOM-CC"},
+  "light": {"max": 200, "unit": "lux", "source": "ISO 11799"},
+  "notes": "Evitar cambios bruscos de humedad relativa."
+}

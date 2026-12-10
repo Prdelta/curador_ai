@@ -1,0 +1,23 @@
+# CuradorAI — dependencias (todo local, sin APIs pagas)
+fastapi==0.115.0
+uvicorn==0.32.1
+pydantic==2.9.2
+pydantic-settings==2.4.0
+python-dotenv==1.0.1
+# Cliente llama-server: requests directo (ver app/llm/client.py).
+# El paquete `openai` se descarta: su dependencia `jiter` (DLL nativa) está
+# bloqueada por Control de aplicaciones de Windows en este equipo.
+requests==2.32.3        # POST JSON a /v1/chat/completions (OpenAI-compatible)
+python-telegram-bot==21.4
+# Vector store: numpy persistente (ver app/rag/store.py).
+# chromadb queda fuera: su dependencia gRPC está bloqueada por Control de
+# aplicaciones de Windows en este equipo (DLL cygrpc). Se usa un store numpy
+# local con la misma función: persistencia + búsqueda por similitud coseno.
+sentence-transformers==3.0.1  # embeddings multilingual-e5-small (CPU)
+PyMuPDF==2.1            # extracción de PDFs (páginas + metadatos)
+rank-bm25==0.2.2        # búsqueda léxica BM25 (híbrida con vectorial)
+scikit-learn==1.5.2     # modelos del AnalystAgent (reusa modeling.py del base)
+pandas==2.2.3           # lectura de SQLite y ventanas (reusa features.py del base)
+pytest==8.3.3
+pytest-asyncio==0.24.0
+httpx==0.28.1         # TestClient de FastAPI (tests de API, sin iniciar servidor)

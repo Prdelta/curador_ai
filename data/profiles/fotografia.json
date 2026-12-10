@@ -1,0 +1,7 @@
+{
+  "material": "fotografia",
+  "temperature_c": {"min": 18, "max": 22, "source": "ICOM-CC"},
+  "humidity_pct": {"min": 30, "max": 40, "source": "ICOM-CC"},
+  "light": {"max": 50, "unit": "lux", "source": "ISO 11799"},
+  "notes": "Baja humedad y poca luz para emulsiones."
+}
