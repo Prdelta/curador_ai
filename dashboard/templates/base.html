@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="es" hx-ext="ws">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="CuradorAI - Sistema Multiagente de Conservación Preventiva">
+    <title>{% block title %}CuradorAI — Panel de Monitoreo{% endblock %}</title>
+    
+    <!-- Preload critical resources -->
+    <link rel="preload" href="https://cdn.tailwindcss.com" as="script">
+    <link rel="preload" href="https://unpkg.com/htmx.org@1.9.12" as="script">
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js" as="script">
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" as="style">
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@1.9.12" integrity="sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2" crossorigin="anonymous"></script>
+    <!-- Alpine.js para interactividad ligera -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+    <!-- Iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Estilos personalizados -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <!-- Configuración Tailwind personalizada -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                            950: '#082f49',
+                        },
+                        surface: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            300: '#cbd5e1',
+                            400: '#94a3b8',
+                            500: '#64748b',
+                            600: '#475569',
+                            700: '#334155',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        },
+                        risk: {
+                            bajo: '#22c55e',
+                            medio: '#f59e0b',
+                            alto: '#ef4444',
+                            critico: '#991b1b',
+                        },
+                        success: {
+                            light: '#dcfce7',
+                            DEFAULT: '#22c55e',
+                            dark: '#166534',
+                        },
+                        warning: {
+                            light: '#fef3c7',
+                            DEFAULT: '#f59e0b',
+                            dark: '#92400e',
+                        },
+                        danger: {
+                            light: '#fee2e2',
+                            DEFAULT: '#ef4444',
+                            dark: '#991b1b',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'Monaco', 'monospace'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                        'fade-in-up': 'fadeInUp 0.4s ease-out',
+                        'fade-in-down': 'fadeInDown 0.4s ease-out',
+                        'slide-in-right': 'slideInRight 0.3s ease-out',
+                        'slide-in-left': 'slideInLeft 0.3s ease-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'scale-in': 'scaleIn 0.2s ease-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 2s linear infinite',
+                        'bounce-subtle': 'bounceSubtle 2s infinite',
+                        'shimmer': 'shimmer 2s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        fadeInUp: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        fadeInDown: {
+                            '0%': { opacity: '0', transform: 'translateY(-10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        slideInRight: {
+                            '0%': { opacity: '0', transform: 'translateX(20px)' },
+                            '100%': { opacity: '1', transform: 'translateX(0)' },
+                        },
+                        slideInLeft: {
+                            '0%': { opacity: '0', transform: 'translateX(-20px)' },
+                            '100%': { opacity: '1', transform: 'translateX(0)' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        scaleIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.95)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        },
+                        bounceSubtle: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-4px)' },
+                        },
+                        shimmer: {
+                            '0%': { backgroundPosition: '-200% 0' },
+                            '100%': { backgroundPosition: '200% 0' },
+                        },
+                    },
+                    boxShadow: {
+                        'glow': '0 0 20px rgba(14, 165, 233, 0.3)',
+                        'glow-green': '0 0 20px rgba(34, 197, 94, 0.3)',
+                        'glow-amber': '0 0 20px rgba(245, 158, 11, 0.3)',
+                        'glow-red': '0 0 20px rgba(239, 68, 68, 0.3)',
+                        'inner-glow': 'inset 0 2px 4px 0 rgba(14, 165, 233, 0.1)',
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                        'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
+                        'shimmer': 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)',
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <!-- Preload font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    {% block head %}{% endblock %}
+</head>
+<body class="bg-surface-50 dark:bg-surface-950 text-surface-900 dark:text-surface-50 min-h-screen font-sans antialiased" 
+      x-data="{ 
+          sidebarOpen: false, 
+          theme: 'light',
+          currentTab: 'estado',
+          notifications: [],
+          isOnline: true
+      }" 
+      :class="{ 'dark': theme === 'dark' }"
+      @htmx:after-swap.window="updateActiveTab($event)"
+      @keydown.escape.window="sidebarOpen = false"
+      x-init="
+          // Restaurar tema
+          const savedTheme = localStorage.getItem('theme') || 'light';
+          theme = savedTheme;
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+          
+          // Detectar online/offline
+          window.addEventListener('online', () => isOnline = true);
+          window.addEventListener('offline', () => isOnline = false);
+          
+          // Auto-refresh estado
+          setInterval(() => {
+              if (!document.hidden && currentTab === 'estado') {
+                  htmx.trigger('#estado-cards', 'refresh');
+              }
+          }, 10000);
+      ">
+    
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none" aria-live="polite" aria-atomic="true">
+        <template x-for="notification in notifications" :key="notification.id">
+            <div class="toast pointer-events-auto animate-slide-in-right" 
+                 :class="notification.type === 'success' ? 'toast-success' : notification.type === 'error' ? 'toast-error' : notification.type === 'warning' ? 'toast-warning' : 'toast-info'"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="transform opacity-0 translate-x-full"
+                 x-transition:enter-end="transform opacity-100 translate-x-0"
+                 x-transition:leave="transition ease-in duration-200"
+                 x-transition:leave-start="transform opacity-100 translate-x-0"
+                 x-transition:leave-end="transform opacity-0 translate-x-full">
+                <div class="flex items-center gap-3">
+                    <div class="flex-shrink-0" x-html="notification.icon"></div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-white" x-text="notification.title"></p>
+                        <p class="text-xs text-white/80 truncate" x-text="notification.message"></p>
+                    </div>
+                    <button @click="removeNotification(notification.id)" class="flex-shrink-0 text-white/70 hover:text-white transition-colors">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="toast-progress absolute bottom-0 left-0 right-0 h-1 bg-white/20 overflow-hidden">
+                    <div class="h-full bg-white animate-toast-progress" style="animation-duration: 5s;"></div>
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <!-- Screen reader announcements -->
+    <div aria-live="polite" aria-atomic="true" class="sr-only" id="sr-announcer"></div>
+
+    <div class="flex min-h-screen">
+        <!-- Sidebar -->
+        <aside id="sidebar" 
+               class="sidebar fixed inset-y-0 left-0 z-40 w-64 bg-white dark:bg-surface-900 border-r border-surface-200 dark:border-surface-800 transform transition-transform duration-300 ease-out lg:relative lg:translate-x-0" 
+               :class="{ '-translate-x-full lg:translate-x-0': !sidebarOpen }"
+               x-show="sidebarOpen" 
+               x-transition:enter="transition ease-out duration-300"
+               x-transition:enter-start="transform -translate-x-full"
+               x-transition:enter-end="transform translate-x-0"
+               x-transition:leave="transition ease-in duration-200"
+               x-transition:leave-start="transform translate-x-0"
+               x-transition:leave-end="transform -translate-x-full"
+               @click.outside="sidebarOpen = false"
+               role="navigation"
+               aria-label="Navegación principal">
+            
+            <div class="flex flex-col h-full">
+                <!-- Header Sidebar -->
+                <div class="p-5 border-b border-surface-200 dark:border-surface-800 relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-primary-500/10 to-transparent dark:from-primary-900/10"></div>
+                    <div class="relative flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-lg shadow-primary-500/25 animate-fade-in">
+                            <i class="fas fa-brain text-white text-xl"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50">CuradorAI</h2>
+                            <p class="text-xs text-surface-500 dark:text-surface-400">Panel de Monitoreo</p>
+                        </div>
+                    </div>
+                    <!-- Status indicator -->
+                    <div class="absolute bottom-4 right-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-success-light dark:bg-success-dark/30 border border-success/20 animate-fade-in-up" style="animation-delay: 0.2s;">
+                        <span class="w-2 h-2 rounded-full bg-success animate-pulse" aria-hidden="true"></span>
+                        <span class="text-xs font-medium text-success-dark dark:text-success">API Conectada</span>
+                    </div>
+                </div>
+
+                <!-- Controles -->
+                <div class="p-4 border-b border-surface-200 dark:border-surface-800 flex-1 overflow-y-auto">
+                    <h3 class="text-xs font-semibold text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <i class="fas fa-sliders-h text-primary-500"></i> Controles
+                    </h3>
+                    
+                    <button hx-get="/api/estado" hx-target="#estado-cards" hx-swap="innerHTML" 
+                            class="btn-primary w-full mb-4 group"
+                            @click="announce('Actualizando estado del sistema')">
+                        <i class="fas fa-sync-alt mr-2 group-hover:animate-spin transition-transform"></i> 
+                        <span>Actualizar Estado</span>
+                    </button>
+
+                    <div class="space-y-4">
+                        <div class="animate-fade-in-up" style="animation-delay: 0.1s;">
+                            <label for="modo-operativo" class="block text-xs font-medium text-surface-500 dark:text-surface-400 mb-2">Modo Operativo</label>
+                            <div class="relative">
+                                <select id="modo-operativo" 
+                                        x-model="modoOperativo" 
+                                        class="input-field w-full pr-10 appearance-none"
+                                        hx-get="/consulta" hx-target="#consulta-content" hx-trigger="change" hx-include="[name='material']"
+                                        @change="announce('Modo cambiado a ' + $event.target.options[$event.target.selectedIndex].text)">
+                                    <option value="rapido">⚡ Rápido (sin LLM)</option>
+                                    <option value="deliberacion">🧠 Deliberación (con auditoría)</option>
+                                </select>
+                                <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                                    <i class="fas fa-chevron-down text-surface-400"></i>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="animate-fade-in-up" style="animation-delay: 0.15s;">
+                            <label for="material-select" class="block text-xs font-medium text-surface-500 dark:text-surface-400 mb-2">Material</label>
+                            <div class="relative">
+                                <select name="material" id="material-select" class="input-field w-full pr-10 appearance-none">
+                                    <option value="papel">📄 Papel</option>
+                                    <option value="madera">🪵 Madera</option>
+                                    <option value="metal">🔩 Metal</option>
+                                    <option value="textil">🧵 Textil</option>
+                                    <option value="fotografia">📷 Fotografía</option>
+                                    <option value="pergamino">📜 Pergamino</option>
+                                    <option value="cuero">👜 Cuero</option>
+                                </select>
+                                <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                                    <i class="fas fa-chevron-down text-surface-400"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Sistema -->
+                <div class="p-4 border-b border-surface-200 dark:border-surface-800">
+                    <h3 class="text-xs font-semibold text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <i class="fas fa-server text-primary-500"></i> Sistema
+                    </h3>
+                    <dl class="space-y-3 text-sm">
+                        <div class="flex items-center justify-between p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
+                            <dt class="text-surface-500 dark:text-surface-400 flex items-center gap-2"><i class="fas fa-robot text-primary-500"></i> Agentes activos</dt>
+                            <dd class="font-mono font-semibold text-surface-900 dark:text-surface-50">7</dd>
+                        </div>
+                        <div class="flex items-center justify-between p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
+                            <dt class="text-surface-500 dark:text-surface-400 flex items-center gap-2"><i class="fas fa-database text-primary-500"></i> Fuente datos</dt>
+                            <dd class="font-mono text-xs text-surface-700 dark:text-surface-300">SQLite</dd>
+                        </div>
+                        <div class="flex items-center justify-between p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
+                            <dt class="text-surface-500 dark:text-surface-400 flex items-center gap-2"><i class="fas fa-cubes text-primary-500"></i> Vector store</dt>
+                            <dd class="font-mono text-xs text-surface-700 dark:text-surface-300">475 chunks · 5 PDFs</dd>
+                        </div>
+                        <div class="flex items-center justify-between p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
+                            <dt class="text-surface-500 dark:text-surface-400 flex items-center gap-2"><i class="fas fa-microchip text-primary-500"></i> Modelo LLM</dt>
+                            <dd class="font-mono text-xs text-surface-700 dark:text-surface-300">Qwen2.5-Coder-7B</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <!-- Footer Sidebar -->
+                <div class="p-4 border-t border-surface-200 dark:border-surface-800">
+                    <div class="flex items-center justify-between">
+                        <button @click="theme = theme === 'light' ? 'dark' : 'light'; localStorage.setItem('theme', theme); announce(theme === 'dark' ? 'Tema oscuro activado' : 'Tema claro activado')"
+                                class="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors" aria-label="Cambiar tema">
+                            <i :class="theme === 'light' ? 'fas fa-moon text-surface-500' : 'fas fa-sun text-yellow-400'" class="text-xl"></i>
+                        </button>
+                        <button @click="sidebarOpen = false" class="lg:hidden p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors" aria-label="Cerrar menú">
+                            <i class="fas fa-times text-xl text-surface-500"></i>
+                        </button>
+                    </div>
+                    <p class="text-xs text-center text-surface-500 dark:text-surface-400 mt-3 leading-relaxed">
+                        CuradorAI Dashboard<br>
+                        <span class="font-mono">259,201 filas</span> • Datos de Puno
+                    </p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Sidebar Overlay -->
+        <div class="sidebar-overlay fixed inset-0 bg-black/50 z-30 lg:hidden opacity-0 pointer-events-none transition-opacity duration-300" 
+             :class="{ 'opacity-100 pointer-events-auto': sidebarOpen }"
+             @click="sidebarOpen = false"
+             aria-hidden="true"></div>
+
+        <!-- Main Content -->
+        <main class="flex-1 lg:ml-0 min-h-screen" style="margin-left: 0;">
+            <!-- Top Bar -->
+            <header class="top-bar sticky top-0 z-20 bg-white/80 dark:bg-surface-900/80 backdrop-blur-xl border-b border-surface-200 dark:border-surface-800">
+                <div class="flex items-center justify-between px-4 py-3">
+                    <div class="flex items-center gap-4">
+                        <button @click="sidebarOpen = true" class="lg:hidden p-2 rounded-xl hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors" aria-label="Abrir menú">
+                            <i class="fas fa-bars text-xl text-surface-600 dark:text-surface-400"></i>
+                        </button>
+                        <div class="hidden sm:block animate-fade-in-left">
+                            <h1 class="text-xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-3">
+                                <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
+                                    <i class="fas fa-brain text-white"></i>
+                                </span>
+                                CuradorAI — Monitoreo en Tiempo Real
+                            </h1>
+                            <p class="text-xs text-surface-500 dark:text-surface-400 mt-0.5">Sistema multiagente de conservación preventiva</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <!-- Connection Status -->
+                        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-success-light dark:bg-success-dark/30 border border-success/20">
+                            <span class="w-2 h-2 rounded-full bg-success animate-pulse" aria-hidden="true"></span>
+                            <span class="text-xs font-medium text-success-dark dark:text-success" x-text="isOnline ? 'Conectado' : 'Desconectado'"></span>
+                        </div>
+                        <!-- Theme Toggle -->
+                        <button @click="theme = theme === 'light' ? 'dark' : 'light'; localStorage.setItem('theme', theme); announce(theme === 'dark' ? 'Tema oscuro activado' : 'Tema claro activado')"
+                                class="p-2.5 rounded-xl hover:bg-surface-100 dark:hover:bg-surface-800 transition-all duration-200 group" aria-label="Cambiar tema">
+                            <i class="fas fa-sun text-yellow-500 group-hover:rotate-90 transition-transform duration-300 dark:hidden"></i>
+                            <i class="fas fa-moon text-primary-400 group-hover:-rotate-90 transition-transform duration-300 hidden dark:block"></i>
+                        </button>
+                        <!-- User/Actions -->
+                        <div class="hidden sm:flex items-center gap-1 p-1 rounded-xl bg-surface-100 dark:bg-surface-800/50">
+                            <button hx-get="/api/estado" hx-target="#estado-cards" hx-swap="innerHTML" class="p-2 rounded-lg hover:bg-white dark:hover:bg-surface-700 transition-colors" title="Actualizar">
+                                <i class="fas fa-sync-alt text-surface-600 dark:text-surface-400"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs Navigation -->
+                <nav class="tabs-nav px-4 pb-3 border-b border-surface-200 dark:border-surface-800 overflow-x-auto" role="tablist" aria-label="Secciones principales">
+                    <button role="tab" class="tab-btn active" data-tab="estado" aria-selected="true"
+                            hx-get="/api/estado" hx-target="#tab-content" hx-swap="innerHTML" hx-push-url="true"
+                            @click="currentTab = 'estado'; announce('Estado del sistema')">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-tachometer-alt"></i>
+                            <span>Estado del Sistema</span>
+                        </span>
+                    </button>
+                    <button role="tab" class="tab-btn" data-tab="eventos" aria-selected="false"
+                            hx-get="/eventos" hx-target="#tab-content" hx-swap="innerHTML" hx-push-url="true"
+                            @click="currentTab = 'eventos'; announce('Eventos en vivo')">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-bolt"></i>
+                            <span>Eventos en Vivo</span>
+                        </span>
+                    </button>
+                    <button role="tab" class="tab-btn" data-tab="consulta" aria-selected="false"
+                            hx-get="/consulta" hx-target="#tab-content" hx-swap="innerHTML" hx-push-url="true"
+                            @click="currentTab = 'consulta'; announce('Consulta RAG')">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-comment-dots"></i>
+                            <span>Consulta RAG</span>
+                        </span>
+                    </button>
+                    <button role="tab" class="tab-btn" data-tab="aprobaciones" aria-selected="false"
+                            hx-get="/aprobaciones" hx-target="#tab-content" hx-swap="innerHTML" hx-push-url="true"
+                            @click="currentTab = 'aprobaciones'; announce('Aprobaciones HITL')">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-gavel"></i>
+                            <span>Aprobaciones HITL</span>
+                        </span>
+                    </button>
+                    <button role="tab" class="tab-btn" data-tab="metricas" aria-selected="false"
+                            hx-get="/metricas" hx-target="#tab-content" hx-swap="innerHTML" hx-push-url="true"
+                            @click="currentTab = 'metricas'; announce('Métricas y datos')">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-chart-line"></i>
+                            <span>Métricas y Datos</span>
+                        </span>
+                    </button>
+                </nav>
+            </header>
+
+            <!-- Tab Content -->
+            <div id="tab-content" class="tab-content p-4 lg:p-6 animate-fade-in" role="tabpanel">
+                {% block content %}
+                {% include 'partials/estado_main.html' %}
+                {% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <!-- Global Scripts -->
+    <script>
+        // Announce to screen readers
+        function announce(message) {
+            const el = document.getElementById('sr-announcer');
+            if (el) {
+                el.textContent = '';
+                setTimeout(() => el.textContent = message, 100);
+            }
+        }
+
+        // Update active tab indicator
+        function updateActiveTab(event) {
+            if (event.detail.target?.id === 'tab-content') {
+                document.querySelectorAll('[role="tab"]').forEach(btn => {
+                    const isActive = btn.dataset.tab === event.detail.target.dataset.currentTab;
+                    btn.classList.toggle('active', isActive);
+                    btn.setAttribute('aria-selected', isActive);
+                });
+            }
+        }
+
+        // HTMX event handlers
+        document.body.addEventListener('htmx:beforeRequest', (evt) => {
+            const target = evt.detail.target;
+            if (target?.matches('button, .btn-primary, .btn-secondary, .btn-success, .btn-danger')) {
+                target.disabled = true;
+                target.classList.add('opacity-75');
+            }
+        });
+
+        document.body.addEventListener('htmx:afterRequest', (evt) => {
+            const target = evt.detail.target;
+            if (target?.matches('button, .btn-primary, .btn-secondary, .btn-success, .btn-danger')) {
+                target.disabled = false;
+                target.classList.remove('opacity-75');
+            }
+        });
+
+        document.body.addEventListener('htmx:responseError', (evt) => {
+            const detail = evt.detail;
+            if (window.Alpine && Alpine.store('notifications')) {
+                Alpine.store('notifications').add({
+                    type: 'error',
+                    title: 'Error de conexión',
+                    message: 'No se pudo completar la operación. Intente nuevamente.',
+                    icon: '<i class="fas fa-exclamation-circle"></i>'
+                });
+            }
+        });
+
+        document.body.addEventListener('htmx:afterSwap', (evt) => {
+            // Re-inicializar tooltips, etc.
+            if (evt.detail.target.id === 'tab-content') {
+                // Trigger entrance animations
+                evt.detail.target.querySelectorAll('.animate-on-load').forEach((el, i) => {
+                    el.style.animationDelay = `${i * 50}ms`;
+                    el.classList.add('animate-fade-in-up');
+                });
+            }
+        });
+
+        // Keyboard navigation for tabs
+        document.addEventListener('keydown', (e) => {
+            if (e.target.matches('[role="tab"]')) {
+                const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+                const currentIndex = tabs.indexOf(e.target);
+                let nextIndex = currentIndex;
+                
+                if (e.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length;
+                if (e.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+                if (e.key === 'Home') nextIndex = 0;
+                if (e.key === 'End') nextIndex = tabs.length - 1;
+                
+                if (nextIndex !== currentIndex) {
+                    e.preventDefault();
+                    tabs[nextIndex].click();
+                    tabs[nextIndex].focus();
+                }
+            }
+        });
+    </script>
+    
+    {% block scripts %}{% endblock %}
+</body>
+</html>

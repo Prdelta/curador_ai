@@ -1,0 +1,126 @@
+<!-- Cards de Estado Principal - Versión Mejorada -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4" hx-trigger="load" role="region" aria-label="Estado del sistema">
+    
+    <!-- Sensor Estado -->
+    <div class="metric-card animate-on-load stagger-1 group">
+        <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider">Estado del Sensor</span>
+                    <span class="sensor-status {% if estado.sensor.estado == 'ok' %}ok{% elif estado.sensor.estado == 'caducado' %}caducado{% else %}error{% endif %}">
+                        {{ estado.sensor.estado|upper if estado.sensor.estado else 'DESCONOCIDO' }}
+                    </span>
+                </div>
+                <p class="text-3xl font-bold text-surface-900 dark:text-surface-50 mb-1 {% if estado.sensor.estado == 'ok' %}text-success{% elif estado.sensor.estado == 'caducado' %}text-warning{% else %}text-danger{% endif %} group-hover:animate-bounce-subtle transition-all duration-300">
+                    {{ estado.sensor.filas or 0 }}
+                </p>
+                <p class="text-xs text-surface-500 dark:text-surface-400 flex items-center gap-1">
+                    <i class="fas fa-database"></i>
+                    <span>{{ estado.sensor.filas or 0 }} filas</span>
+                    <span class="text-surface-300 dark:text-surface-600">·</span>
+                    <span>{{ estado.sensor.fuente or 'N/A' }}</span>
+                </p>
+            </div>
+            <div class="w-14 h-14 rounded-2xl flex items-center justify-center {% if estado.sensor.estado == 'ok' %}bg-success-light dark:bg-success-dark/30{% elif estado.sensor.estado == 'caducado' %}bg-warning-light dark:bg-warning-dark/30{% else %}bg-danger-light dark:bg-danger-dark/30{% endif %} group-hover:scale-110 transition-transform duration-300">
+                <i class="fas fa-{% if estado.sensor.estado == 'ok' %}check-circle text-success{% elif estado.sensor.estado == 'caducado' %}exclamation-triangle text-warning{% else %}times-circle text-danger{% endif %} text-2xl"></i>
+            </div>
+        </div>
+        <!-- Live indicator -->
+        <div class="mt-3 pt-3 border-t border-surface-200 dark:border-surface-700 flex items-center justify-between">
+            <span class="live-indicator">Datos en vivo</span>
+            <button hx-get="/api/estado" hx-target="#estado-cards" hx-swap="innerHTML" class="btn-icon p-1.5" title="Actualizar" aria-label="Actualizar estado">
+                <i class="fas fa-sync-alt text-surface-400 group-hover:text-primary-500 group-hover:animate-spin transition-all"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Nivel de Riesgo -->
+    <div class="metric-card animate-on-load stagger-2 group">
+        <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+                <span class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider">Nivel de Riesgo</span>
+                <div class="mt-2">
+                    <span class="risk-badge {% if estado.riesgo == 'bajo' %}bajo{% elif estado.riesgo == 'medio' %}medio{% elif estado.riesgo == 'alto' %}alto{% elif estado.riesgo == 'critico' %}critico{% else %}bajo{% endif %} group-hover:animate-bounce-subtle transition-all duration-300">
+                        <i class="fas fa-{% if estado.riesgo == 'bajo' %}shield-alt{% elif estado.riesgo == 'medio' %}exclamation-triangle{% elif estado.riesgo in ['alto', 'critico'] %}radiation{% else %}question-circle{% endif %} mr-1.5"></i>
+                        {{ estado.riesgo|upper if estado.riesgo else 'DESCONOCIDO' }}
+                    </span>
+                </div>
+                <p class="text-xs text-surface-500 dark:text-surface-400 mt-2 line-clamp-2">{{ estado.motivo or 'Sin motivo registrado' }}</p>
+            </div>
+            <div class="w-14 h-14 rounded-2xl flex items-center justify-center {% if estado.riesgo == 'bajo' %}bg-success-light dark:bg-success-dark/30{% elif estado.riesgo == 'medio' %}bg-warning-light dark:bg-warning-dark/30{% elif estado.riesgo in ['alto', 'critico'] %}bg-danger-light dark:bg-danger-dark/30{% else %}bg-surface-100 dark:bg-surface-800{% endif %} group-hover:scale-110 transition-transform duration-300">
+                <i class="fas fa-{% if estado.riesgo == 'bajo' %}shield-alt text-success{% elif estado.riesgo == 'medio' %}exclamation-triangle text-warning{% elif estado.riesgo in ['alto', 'critico'] %}radiation text-danger{% else %}question-circle text-surface-400{% endif %} text-2xl"></i>
+            </div>
+        </div>
+        <!-- Confidence bar -->
+        <div class="mt-3 pt-3 border-t border-surface-200 dark:border-surface-700">
+            <div class="flex items-center justify-between text-xs text-surface-500 dark:text-surface-400 mb-1">
+                <span>Confianza del modelo</span>
+                <span class="font-mono font-semibold {% if estado.confianza and estado.confianza > 0.7 %}text-success{% elif estado.confianza and estado.confianza > 0.4 %}text-warning{% else %}text-danger{% endif %}">
+                    {{ "%.0f"|format((estado.confianza or 0) * 100) }}%
+                </span>
+            </div>
+            <div class="confidence-bar">
+                <div class="confidence-fill" style="width: {{ (estado.confianza or 0) * 100 }}%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Último Evento -->
+    <div class="metric-card animate-on-load stagger-3 group">
+        <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+                <span class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider">Último Evento</span>
+                {% if estado.ultimo_evento %}
+                <div class="mt-2">
+                    <p class="font-medium text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center">
+                            <i class="fas fa-{% if estado.ultimo_evento.agent == 'sensor' %}thermometer{% elif estado.ultimo_evento.agent == 'analista' %}chart-line{% elif estado.ultimo_evento.agent == 'curador' %}brain{% else %}cog{% endif %} text-primary-600"></i>
+                        </span>
+                        {{ estado.ultimo_evento.agent or '?' }}
+                    </p>
+                    <p class="text-xs text-surface-500 dark:text-surface-400 mt-1 flex items-center gap-2">
+                        <span class="badge {% if estado.ultimo_evento.severity == 'baja' %}badge-bajo{% elif estado.ultimo_evento.severity == 'media' %}badge-medio{% elif estado.ultimo_evento.severity == 'alta' %}badge-alto{% elif estado.ultimo_evento.severity == 'critica' %}badge-critico{% else %}bg-surface-100 text-surface-600{% endif %}">
+                            {{ estado.ultimo_evento.severity|upper if estado.ultimo_evento.severity else '?' }}
+                        </span>
+                        <span class="text-surface-400">{{ estado.ultimo_evento.payload.estado if estado.ultimo_evento.payload else '?' }}</span>
+                        <span class="text-surface-300 dark:text-surface-600">·</span>
+                        <span class="font-mono">{{ estado.ultimo_evento.timestamp_utc|format_time_utc if estado.ultimo_evento.timestamp_utc else 'N/A' }}</span>
+                    </p>
+                </div>
+                {% else %}
+                <p class="text-lg font-medium text-surface-500 dark:text-surface-400 mt-2">Sin eventos recientes</p>
+                <p class="text-xs text-surface-400 dark:text-surface-500 mt-1">Ningún evento registrado</p>
+                {% endif %}
+            </div>
+            <div class="w-14 h-14 rounded-2xl flex items-center justify-center bg-primary-light dark:bg-primary-dark/30 group-hover:scale-110 transition-transform duration-300">
+                <i class="fas fa-history text-primary-600 text-2xl"></i>
+            </div>
+        </div>
+        {% if estado.ultimo_evento %}
+        <div class="mt-3 pt-3 border-t border-surface-200 dark:border-surface-700">
+            <a href="#" class="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1">
+                <i class="fas fa-external-link-alt"></i> Ver detalle
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- Script para animar barras de confianza al entrar en viewport -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const fill = entry.target.querySelector('.confidence-fill');
+                    if (fill) {
+                        fill.style.width = fill.style.width; // Trigger animation
+                    }
+                }
+            });
+        }, { threshold: 0.5 });
+        
+        document.querySelectorAll('.confidence-bar').forEach(bar => observer.observe(bar));
+    });
+</script>

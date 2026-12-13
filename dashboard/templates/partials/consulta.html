@@ -1,0 +1,196 @@
+<!-- Consulta RAG - Versión Mejorada -->
+<div id="consulta-main" data-current-tab="consulta" class="animate-fade-in">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        
+        <!-- Panel lateral: Formulario + Preguntas rápidas -->
+        <div class="lg:col-span-1">
+            <div class="sticky top-20 space-y-6 animate-on-load stagger-1">
+                
+                <!-- Formulario de consulta -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="text-lg font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center">
+                                <i class="fas fa-question-circle text-primary-600"></i>
+                            </span>
+                            Nueva Consulta RAG
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <form hx-post="/consulta" hx-target="#resultado-consulta" hx-swap="innerHTML" hx-indicator="#consulta-spinner" class="space-y-4" @submit.prevent>
+                            <div>
+                                <label for="pregunta" class="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">Tu pregunta</label>
+                                <textarea id="pregunta" name="pregunta" rows="5" required
+                                    class="input-field w-full font-sans"
+                                    placeholder="¿Qué quieres preguntar sobre conservación preventiva?&#10;Ej: ¿Cuál es el rango de HR recomendado para papel?&#10;&#10;El Curador responderá con citas obligatorias."></textarea>
+                                <p class="text-xs text-surface-500 dark:text-surface-400 mt-1">Mínimo 10 caracteres</p>
+                            </div>
+
+                            <div>
+                                <label for="material" class="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">Material</label>
+                                <select name="material" id="material" class="input-field w-full">
+                                    <option value="papel" selected>📄 Papel</option>
+                                    <option value="madera">🪵 Madera</option>
+                                    <option value="metal">🔩 Metal</option>
+                                    <option value="textil">🧵 Textil</option>
+                                    <option value="fotografia">📷 Fotografía</option>
+                                    <option value="pergamino">📜 Pergamino</option>
+                                    <option value="cuero">👜 Cuero</option>
+                                </select>
+                            </div>
+
+                            <button type="submit" class="btn-primary w-full group" id="btn-consultar" :disabled="consultando">
+                                <i class="fas fa-paper-plane mr-2 group-hover:translate-x-1 transition-transform"></i>
+                                <span>Enviar Pregunta</span>
+                                <span id="consulta-spinner" class="htmx-indicator ml-2 flex items-center gap-1">
+                                    <i class="fas fa-spinner fa-spin"></i> Procesando con LLM...
+                                </span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Preguntas rápidas -->
+                <div class="card">
+                    <div class="card-header">
+                        <h4 class="font-medium text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                            <i class="fas fa-bolt text-warning"></i> Ejemplos rápidos
+                        </h4>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="divide-y divide-surface-200 dark:divide-surface-700">
+                            <button type="button" 
+                                    hx-post="/consulta" 
+                                    hx-target="#resultado-consulta" 
+                                    hx-vals='{"pregunta": "¿Cuál es el rango de HR recomendado para papel?", "material": "papel"}'
+                                    class="btn-ghost w-full animate-on-load stagger-1">
+                                <i class="fas fa-question mr-2 text-surface-400"></i>
+                                ¿Rango HR para papel?
+                            </button>
+                            <button type="button" 
+                                    hx-post="/consulta" 
+                                    hx-target="#resultado-consulta" 
+                                    hx-vals='{"pregunta": "¿Cuál es el rango de HR recomendado para madera?", "material": "madera"}'
+                                    class="btn-ghost w-full animate-on-load stagger-2">
+                                <i class="fas fa-question mr-2 text-surface-400"></i>
+                                ¿Rango HR para madera?
+                            </button>
+                            <button type="button" 
+                                    hx-post="/consulta" 
+                                    hx-target="#resultado-consulta" 
+                                    hx-vals='{"pregunta": "¿Cuáles son los límites de luz para fotografía?", "material": "fotografia"}'
+                                    class="btn-ghost w-full animate-on-load stagger-3">
+                                <i class="fas fa-question mr-2 text-surface-400"></i>
+                                ¿Luz para fotografía?
+                            </button>
+                            <button type="button" 
+                                    hx-post="/consulta" 
+                                    hx-target="#resultado-consulta" 
+                                    hx-vals='{"pregunta": "¿Cómo prevenir la corrosión en metales?", "material": "metal"}'
+                                    class="btn-ghost w-full animate-on-load stagger-4">
+                                <i class="fas fa-question mr-2 text-surface-400"></i>
+                                ¿Prevenir corrosión metal?
+                            </button>
+                            <button type="button" 
+                                    hx-post="/consulta" 
+                                    hx-target="#resultado-consulta" 
+                                    hx-vals='{"pregunta": "¿Qué temperatura es segura para textiles?", "material": "textil"}'
+                                    class="btn-ghost w-full animate-on-load stagger-5">
+                                <i class="fas fa-question mr-2 text-surface-400"></i>
+                                ¿Temp. segura textil?
+                            </button>
+                            <button type="button" 
+                                    hx-post="/consulta" 
+                                    hx-target="#resultado-consulta" 
+                                    hx-vals='{"pregunta": "Condiciones ideales para pergamino", "material": "pergamino"}'
+                                    class="btn-ghost w-full animate-on-load stagger-6">
+                                <i class="fas fa-question mr-2 text-surface-400"></i>
+                                ¿Condiciones pergamino?
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info del modo -->
+                <div class="card glass animate-on-load stagger-2">
+                    <div class="card-body">
+                        <div class="flex items-center gap-3 p-3 rounded-xl bg-primary-light dark:bg-primary-dark/30">
+                            <i class="fas fa-info-circle text-primary-600"></i>
+                            <div class="text-sm text-surface-700 dark:text-surface-300">
+                                <p class="font-medium">Modo: <span id="modo-actual" class="text-primary-700 dark:text-primary-300">Deliberación</span></p>
+                                <p class="text-xs mt-0.5">El Curador usa RAG + LLM local con auditoría completa</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel principal: Resultado -->
+        <div class="lg:col-span-3" id="resultado-consulta">
+            {% if resultado %}
+                {% include 'partials/consulta_resultado.html' %}
+            {% else %}
+                <!-- Estado vacío -->
+                <div class="card animate-on-load stagger-1">
+                    <div class="card-body py-16 text-center">
+                        <div class="w-20 h-20 rounded-2xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center mx-auto mb-6 animate-bounce-subtle">
+                            <i class="fas fa-comment-dots text-3xl text-primary-600"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold text-surface-900 dark:text-surface-50 mb-2">Realiza una consulta RAG</h3>
+                        <p class="text-surface-600 dark:text-surface-400 max-w-xl mx-auto mb-6">
+                            Escribe una pregunta sobre conservación preventiva. El Curador analizará los documentos, consultará al LLM local y responderá con <strong>citas obligatorias</strong> (fuente + página) y nivel de riesgo.
+                        </p>
+                        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                            <button type="button" 
+                                    hx-post="/consulta" 
+                                    hx-target="#resultado-consulta" 
+                                    hx-vals='{"pregunta": "¿Cuál es el rango de HR recomendado para papel?", "material": "papel"}'
+                                    class="btn-primary">
+                                <i class="fas fa-play mr-2"></i> Probar con ejemplo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Características -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 animate-on-load stagger-2">
+                    <div class="card p-5 text-center hover:shadow-lg transition-shadow">
+                        <div class="w-12 h-12 rounded-xl bg-success-light dark:bg-success-dark/30 flex items-center justify-center mx-auto mb-3">
+                            <i class="fas fa-quote-left text-success"></i>
+                        </div>
+                        <h4 class="font-medium text-surface-900 dark:text-surface-50 mb-1">Citas Obligatorias</h4>
+                        <p class="text-sm text-surface-600 dark:text-surface-400">Cada respuesta incluye evidencia con fuente y página</p>
+                    </div>
+                    <div class="card p-5 text-center hover:shadow-lg transition-shadow">
+                        <div class="w-12 h-12 rounded-xl bg-warning-light dark:bg-warning-dark/30 flex items-center justify-center mx-auto mb-3">
+                            <i class="fas fa-shield-alt text-warning"></i>
+                        </div>
+                        <h4 class="font-medium text-surface-900 dark:text-surface-50 mb-1">Nivel de Riesgo</h4>
+                        <p class="text-sm text-surface-600 dark:text-surface-400">Clasificación automática: bajo, medio, alto, crítico</p>
+                    </div>
+                    <div class="card p-5 text-center hover:shadow-lg transition-shadow">
+                        <div class="w-12 h-12 rounded-xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center mx-auto mb-3">
+                            <i class="fas fa-lightbulb text-primary-600"></i>
+                        </div>
+                        <h4 class="font-medium text-surface-900 dark:text-surface-50 mb-1">Recomendaciones</h4>
+                        <p class="text-sm text-surface-600 dark:text-surface-400">Acciones priorizadas con plazos y responsables</p>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    // Sincronizar selector de material con el sidebar
+    document.addEventListener('htmx:afterSwap', (evt) => {
+        if (evt.detail.target.id === 'resultado-consulta' || evt.detail.target.id === 'consulta-main') {
+            const sidebarMaterial = document.getElementById('material-select');
+            const localMaterial = document.getElementById('material');
+            if (sidebarMaterial && localMaterial) {
+                localMaterial.value = sidebarMaterial.value;
+            }
+        }
+    });
+</script>

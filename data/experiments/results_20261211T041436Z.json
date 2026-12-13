@@ -1,0 +1,134 @@
+{
+  "cliente": "mock",
+  "modo": "deliberacion",
+  "items": 12,
+  "metricas": {
+    "recall_conflicto": 1.0,
+    "escalamientos_falsos": 0,
+    "invocaciones_llm": 17,
+    "latencia_no_llm_ms_p50": 0.05,
+    "latencia_no_llm_ms_p95": 0.11
+  },
+  "detalles": [
+    {
+      "id": "conf-01",
+      "material": "papel",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r1",
+      "veredicto": "decision",
+      "consultas_curador": 1,
+      "llm_invocaciones": 1,
+      "latencia_ms": 0.13
+    },
+    {
+      "id": "conf-02",
+      "material": "textil",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r1",
+      "veredicto": "decision",
+      "consultas_curador": 1,
+      "llm_invocaciones": 1,
+      "latencia_ms": 0.07
+    },
+    {
+      "id": "conf-03",
+      "material": "fotografia",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r1",
+      "veredicto": "decision",
+      "consultas_curador": 1,
+      "llm_invocaciones": 1,
+      "latencia_ms": 0.05
+    },
+    {
+      "id": "conf-04",
+      "material": "papel",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r1",
+      "veredicto": "decision",
+      "consultas_curador": 1,
+      "llm_invocaciones": 1,
+      "latencia_ms": 0.04
+    },
+    {
+      "id": "conf-05",
+      "material": "papel",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r2",
+      "veredicto": "decision",
+      "consultas_curador": 1,
+      "llm_invocaciones": 1,
+      "latencia_ms": 0.04
+    },
+    {
+      "id": "conf-06",
+      "material": "madera",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r2",
+      "veredicto": "decision",
+      "consultas_curador": 2,
+      "llm_invocaciones": 2,
+      "latencia_ms": 0.06
+    },
+    {
+      "id": "conf-07",
+      "material": "pergamino",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r2",
+      "veredicto": "decision",
+      "consultas_curador": 1,
+      "llm_invocaciones": 1,
+      "latencia_ms": 0.04
+    },
+    {
+      "id": "conf-08",
+      "material": "cuero",
+      "riesgo_analyst": "alto",
+      "esperado": "decision_r2",
+      "veredicto": "decision",
+      "consultas_curador": 2,
+      "llm_invocaciones": 2,
+      "latencia_ms": 0.05
+    },
+    {
+      "id": "conf-09",
+      "material": "papel",
+      "riesgo_analyst": "alto",
+      "esperado": "escalamiento",
+      "veredicto": "escalamiento_humano",
+      "consultas_curador": 2,
+      "llm_invocaciones": 2,
+      "latencia_ms": 0.09
+    },
+    {
+      "id": "conf-10",
+      "material": "fotografia",
+      "riesgo_analyst": "alto",
+      "esperado": "escalamiento",
+      "veredicto": "decision",
+      "consultas_curador": 1,
+      "llm_invocaciones": 1,
+      "latencia_ms": 0.04
+    },
+    {
+      "id": "conf-11",
+      "material": "metal",
+      "riesgo_analyst": "alto",
+      "esperado": "escalamiento",
+      "veredicto": "escalamiento_humano",
+      "consultas_curador": 2,
+      "llm_invocaciones": 2,
+      "latencia_ms": 0.06
+    },
+    {
+      "id": "conf-12",
+      "material": "textil",
+      "riesgo_analyst": "alto",
+      "esperado": "escalamiento",
+      "veredicto": "escalamiento_humano",
+      "consultas_curador": 2,
+      "llm_invocaciones": 2,
+      "latencia_ms": 0.06
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+<!-- Estado del Sistema - Vista Principal -->
+<div id="estado-main" data-current-tab="estado" hx-ext="ws" ws-connect="/ws/estado">
+    <!-- Cards de estado -->
+    <div id="estado-cards" hx-get="/api/estado" hx-trigger="load, refresh from:body" hx-swap="innerHTML">
+        {% include 'partials/estado_cards.html' %}
+    </div>
+
+    <!-- Detalle del Sensor -->
+    <div class="mt-6 animate-fade-in-up">
+        <h2 class="text-lg font-semibold text-surface-900 dark:text-surface-50 mb-4 flex items-center gap-2">
+            <i class="fas fa-sensor text-primary-600"></i> Detalle del Sensor
+        </h2>
+        <div id="sensor-detalle" hx-get="/api/sensor-detalle" hx-trigger="load, refresh from:body" hx-swap="innerHTML" hx-indicator="#sensor-loading">
+            <!-- Se carga via HTMX -->
+        </div>
+        <div id="sensor-loading" class="htmx-indicator flex items-center justify-center py-8">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
+                <span class="text-sm text-surface-500 dark:text-surface-400">Cargando detalle del sensor...</span>
+            </div>
+        </div>
+    </div>
+</div>

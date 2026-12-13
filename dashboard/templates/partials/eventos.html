@@ -1,0 +1,102 @@
+<!-- Eventos en Vivo - Versión Mejorada -->
+<div id="eventos-main" data-current-tab="eventos" class="animate-fade-in">
+    
+    <!-- Header con filtro de fecha -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 animate-on-load stagger-1">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-warning-light dark:bg-warning-dark/30 flex items-center justify-center">
+                <i class="fas fa-bolt text-warning"></i>
+            </div>
+            <div>
+                <h2 class="text-lg font-semibold text-surface-900 dark:text-surface-50">Eventos Registrados</h2>
+                <p class="text-xs text-surface-500 dark:text-surface-400">Timeline de actividad del sistema multiagente</p>
+            </div>
+        </div>
+        
+        <form hx-post="/eventos-dia" hx-target="#eventos-tabla" hx-swap="innerHTML" class="flex flex-col sm:flex-row items-center gap-3 animate-on-load stagger-2">
+            <label for="fecha-evento" class="text-sm font-medium text-surface-700 dark:text-surface-300 whitespace-nowrap">Fecha:</label>
+            <div class="relative flex-1 sm:w-48">
+                <input type="date" id="fecha-evento" name="fecha" value="{{ fecha }}" 
+                       class="input-field w-full pr-10" hx-trigger="change"
+                       hx-post="/eventos-dia" hx-target="#eventos-tabla" hx-swap="innerHTML">
+                <i class="fas fa-calendar-alt absolute right-3 top-1/2 -translate-y-1/2 text-surface-400"></i>
+            </div>
+            <button type="submit" class="btn-secondary whitespace-nowrap">
+                <i class="fas fa-search mr-2"></i> Cargar
+            </button>
+        </form>
+    </div>
+
+    <!-- Estadísticas rápidas -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 animate-on-load stagger-3" id="eventos-stats">
+        <div class="card p-4 text-center">
+            <p class="text-2xl font-bold text-primary-600" id="stat-total">—</p>
+            <p class="text-xs text-surface-500 dark:text-surface-400">Total eventos</p>
+        </div>
+        <div class="card p-4 text-center">
+            <p class="text-2xl font-bold text-danger" id="stat-alertas">—</p>
+            <p class="text-xs text-surface-500 dark:text-surface-400">Alertas</p>
+        </div>
+        <div class="card p-4 text-center">
+            <p class="text-2xl font-bold text-warning" id="stat-analisis">—</p>
+            <p class="text-xs text-surface-500 dark:text-surface-400">Análisis</p>
+        </div>
+        <div class="card p-4 text-center">
+            <p class="text-2xl font-bold text-success" id="stat-sensor">—</p>
+            <p class="text-xs text-surface-500 dark:text-surface-400">Sensor</p>
+        </div>
+    </div>
+
+    <!-- Tabla de eventos -->
+    <div class="card overflow-hidden animate-on-load stagger-4">
+        <div id="eventos-tabla">
+            {% include 'partials/eventos_tabla.html' %}
+        </div>
+    </div>
+
+    <!-- Último evento del día -->
+    <div class="mt-6 card animate-on-load stagger-5">
+        <div class="card-header flex items-center justify-between">
+            <h3 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                <i class="fas fa-clock text-warning"></i> Último Evento del Día
+            </h3>
+        </div>
+        <div class="card-body">
+            {% if ultimo_evento %}
+                <div class="bg-surface-50 dark:bg-surface-800/50 rounded-xl p-4 font-mono text-sm scrollbar-thin max-h-64 overflow-auto">
+                    <pre class="whitespace-pre-wrap text-surface-700 dark:text-surface-300">{{ ultimo_evento|tojson(indent=2) }}</pre>
+                </div>
+            {% else %}
+                <div class="empty-state py-8">
+                    <div class="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-inbox text-3xl text-surface-400"></i>
+                    </div>
+                    <p class="text-surface-600 dark:text-surface-400">Sin datos disponibles para hoy</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    // Actualizar estadísticas cuando cambie la tabla
+    function updateEventStats(eventos) {
+        if (!eventos) return;
+        const total = eventos.length;
+        const alertas = eventos.filter(e => e.type === 'alerta').length;
+        const analisis = eventos.filter(e => e.type === 'analisis').length;
+        const sensor = eventos.filter(e => e.type === 'sensor').length;
+        
+        document.getElementById('stat-total').textContent = total;
+        document.getElementById('stat-alertas').textContent = alertas;
+        document.getElementById('stat-analisis').textContent = analisis;
+        document.getElementById('stat-sensor').textContent = sensor;
+    }
+    
+    // Observar cambios en la tabla
+    document.addEventListener('htmx:afterSwap', (evt) => {
+        if (evt.detail.target.id === 'eventos-tabla') {
+            // Las estadísticas se actualizan desde el template
+        }
+    });
+</script>

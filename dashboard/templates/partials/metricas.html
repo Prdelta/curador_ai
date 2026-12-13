@@ -1,0 +1,214 @@
+<!-- Métricas y Datos - Versión Mejorada -->
+<div id="metricas-main" data-current-tab="metricas" class="animate-fade-in space-y-6">
+    
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 animate-on-load stagger-1">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center">
+                <i class="fas fa-chart-line text-primary-600"></i>
+            </div>
+            <div>
+                <h2 class="text-lg font-semibold text-surface-900 dark:text-surface-50">Métricas y Datos</h2>
+                <p class="text-xs text-surface-500 dark:text-surface-400">Información del sistema, base de datos y perfiles de material</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="live-indicator">Datos actualizados</span>
+        </div>
+    </div>
+
+    <!-- Resumen Base + Última Medición -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-on-load stagger-2">
+        
+        <!-- Resumen Base de Datos -->
+        <div class="card">
+            <div class="card-header flex items-center justify-between">
+                <h3 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                    <i class="fas fa-database text-blue-500"></i> Resumen Base de Datos
+                </h3>
+            </div>
+            <div class="card-body">
+                <dl class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/50">
+                            <dt class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Filas totales</dt>
+                            <dd class="font-mono text-2xl font-semibold text-primary-600">{{ resumen.filas or 'N/A' }}</dd>
+                        </div>
+                        <div class="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/50">
+                            <dt class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Fuente</dt>
+                            <dd class="font-mono text-sm text-surface-700 dark:text-surface-300">{{ resumen.fuente or 'N/A' }}</dd>
+                        </div>
+                        <div class="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/50">
+                            <dt class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Primera medición</dt>
+                            <dd class="font-mono text-sm text-surface-700 dark:text-surface-300">{{ resumen.primera|format_time_utc if resumen.primera else 'N/A' }}</dd>
+                        </div>
+                        <div class="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/50">
+                            <dt class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Última medición</dt>
+                            <dd class="font-mono text-sm text-surface-700 dark:text-surface-300">{{ resumen.ultima|format_time_utc if resumen.ultima else 'N/A' }}</dd>
+                        </div>
+                    </div>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Última Medición Detallada -->
+        <div class="card">
+            <div class="card-header flex items-center justify-between">
+                <h3 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                    <i class="fas fa-temperature-high text-red-500"></i> Última Medición Detallada
+                </h3>
+            </div>
+            <div class="card-body">
+                {% if ultima %}
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="p-4 rounded-xl bg-danger-light dark:bg-danger-dark/30 border border-danger/20">
+                        <dt class="text-xs font-medium text-danger-dark dark:text-danger mb-1">Temperatura</dt>
+                        <dd class="font-mono text-3xl font-semibold text-danger">{{ ultima.temperature_c or '?' }} °C</dd>
+                    </div>
+                    <div class="p-4 rounded-xl bg-primary-light dark:bg-primary-dark/30 border border-primary/20">
+                        <dt class="text-xs font-medium text-primary-dark dark:text-primary mb-1">Humedad</dt>
+                        <dd class="font-mono text-3xl font-semibold text-primary-600">{{ ultima.humidity_pct or '?' }} %</dd>
+                    </div>
+                    <div class="p-4 rounded-xl bg-warning-light dark:bg-warning-dark/30 border border-warning/20">
+                        <dt class="text-xs font-medium text-warning-dark dark:text-warning mb-1">Luz (raw)</dt>
+                        <dd class="font-mono text-2xl font-semibold text-warning">{{ ultima.light_raw or '?' }}</dd>
+                    </div>
+                    <div class="p-4 rounded-xl {% if ultima.pir %}bg-success-light dark:bg-success-dark/30 border border-success/20{% else %}bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700{% endif %}">
+                        <dt class="text-xs font-medium {% if ultima.pir %}text-success-dark{% else %}text-surface-500{% endif %} mb-1">PIR</dt>
+                        <dd class="font-mono text-xl font-semibold {% if ultima.pir %}text-success{% else %}text-surface-500{% endif %}">
+                            {% if ultima.pir %}<i class="fas fa-walking mr-1"></i> Movimiento{% else %}<i class="fas fa-pause mr-1"></i> Sin movimiento{% endif %}
+                        </dd>
+                    </div>
+                    <div class="lg:col-span-2 p-3 rounded-lg bg-surface-50 dark:bg-surface-800/50">
+                        <dt class="text-xs font-medium text-surface-500 dark:text-surface-400">Fuente</dt>
+                        <dd class="font-mono text-sm">{{ ultima.source or 'N/A' }}</dd>
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state py-8">
+                    <div class="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-database text-3xl text-surface-400"></i>
+                    </div>
+                    <p class="text-surface-600 dark:text-surface-400">No hay mediciones en la base</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Cargar Eventos del Día -->
+    <div class="card animate-on-load stagger-3">
+        <div class="card-header flex items-center justify-between">
+            <h3 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                <i class="fas fa-calendar-day text-green-500"></i> Eventos del Día
+            </h3>
+        </div>
+        <div class="card-body">
+            <form hx-post="/eventos-dia" hx-target="#eventos-dia-tabla" hx-swap="innerHTML" class="flex flex-col sm:flex-row gap-4 mb-4">
+                <div class="flex-1">
+                    <label for="fecha-metricas" class="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">Fecha</label>
+                    <input type="date" id="fecha-metricas" name="fecha" value="{{ now.strftime('%Y-%m-%d') }}" 
+                           class="input-field w-full max-w-xs" hx-trigger="change"
+                           hx-post="/eventos-dia" hx-target="#eventos-dia-tabla" hx-swap="innerHTML">
+                </div>
+                <button type="submit" class="btn-secondary self-end whitespace-nowrap">
+                    <i class="fas fa-search mr-2"></i> Cargar
+                </button>
+            </form>
+            <div id="eventos-dia-tabla">
+                <div class="empty-state py-8">
+                    <i class="fas fa-calendar-alt text-3xl text-surface-300 dark:text-surface-600 mb-3"></i>
+                    <p class="text-surface-600 dark:text-surface-400">Selecciona una fecha y pulsa Cargar</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Perfiles de Material -->
+    <div class="card animate-on-load stagger-4">
+        <div class="card-header flex items-center justify-between">
+            <h3 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                <i class="fas fa-layer-group text-purple-500"></i> Perfiles de Material
+                <span class="badge badge-purple">{{ perfiles|length }}</span>
+            </h3>
+        </div>
+        <div class="card-body p-0">
+            {% if perfiles %}
+            <div class="overflow-x-auto">
+                <table class="w-full" role="table">
+                    <thead class="bg-surface-50 dark:bg-surface-800/50">
+                        <tr>
+                            <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Material</th>
+                            <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Temperatura (°C)</th>
+                            <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Humedad Relativa (%)</th>
+                            <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Rango T</th>
+                            <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Rango HR</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-surface-200 dark:divide-surface-700">
+                        {% for p in perfiles %}
+                        <tr class="hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors animate-on-load stagger-{{ loop.index }}" style="animation-delay: {{ loop.index * 30 }}ms;">
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-xl bg-purple-light dark:bg-purple-dark/30 flex items-center justify-center text-purple-600">
+                                        <i class="fas fa-{% if p.nombre == 'papel' %}file-alt{% elif p.nombre == 'madera' %}tree{% elif p.nombre == 'metal' %}cogs{% elif p.nombre == 'textil' %}tshirt{% elif p.nombre == 'fotografia' %}camera{% elif p.nombre == 'pergamino' %}scroll{% elif p.nombre == 'cuero' %}shopping-bag{% else %}layer-group{% endif %}"></i>
+                                    </span>
+                                    <span class="font-medium capitalize text-surface-900 dark:text-surface-50">{{ p.nombre }}</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 font-mono text-surface-700 dark:text-surface-300">{{ p.temp_min }} – {{ p.temp_max }}</td>
+                            <td class="px-4 py-3 font-mono text-surface-700 dark:text-surface-300">{{ p.hr_min }} – {{ p.hr_max }}</td>
+                            <td class="px-4 py-3">
+                                <div class="h-2 bg-surface-200 dark:bg-surface-700 rounded-full overflow-hidden">
+                                    <div class="h-full bg-danger-500 rounded-full" style="width: {{ ((p.temp_max - p.temp_min) / 20 * 100) | round }}%;"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="h-2 bg-surface-200 dark:bg-surface-700 rounded-full overflow-hidden">
+                                    <div class="h-full bg-primary-500 rounded-full" style="width: {{ ((p.hr_max - p.hr_min) / 60 * 100) | round }}%;"></div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody                </table>
+            </div>
+            {% else %}
+            <div class="empty-state py-12">
+                <div class="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-layer-group text-3xl text-surface-400"></i>
+                </div>
+                <p class="text-surface-600 dark:text-surface-400">Directorio de perfiles no encontrado</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Estadísticas del Vector Store -->
+    <div class="card animate-on-load stagger-5">
+        <div class="card-header flex items-center justify-between">
+            <h3 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                <i class="fas fa-cubes text-primary-500"></i> Vector Store (RAG)
+            </h3>
+        </div>
+        <div class="card-body">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="p-4 rounded-xl bg-primary-light dark:bg-primary-dark/30 text-center">
+                    <p class="text-3xl font-bold text-primary-600">475</p>
+                    <p class="text-xs text-primary-700 dark:text-primary-300 mt-1">Chunks indexados</p>
+                </div>
+                <div class="p-4 rounded-xl bg-success-light dark:bg-success-dark/30 text-center">
+                    <p class="text-3xl font-bold text-success">5</p>
+                    <p class="text-xs text-success-700 dark:text-success-300 mt-1">PDFs reales</p>
+                </div>
+                <div class="p-4 rounded-xl bg-warning-light dark:bg-warning-dark/30 text-center">
+                    <p class="text-3xl font-bold text-warning">multilingual-e5-small</p>
+                    <p class="text-xs text-warning-700 dark:text-warning-300 mt-1">Modelo embedding</p>
+                </div>
+                <div class="p-4 rounded-xl bg-purple-light dark:bg-purple-dark/30 text-center">
+                    <p class="text-3xl font-bold text-purple-600">600</p>
+                    <p class="text-xs text-purple-700 dark:text-purple-300 mt-1">Tokens/chunk</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

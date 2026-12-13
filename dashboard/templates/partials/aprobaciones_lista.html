@@ -1,0 +1,63 @@
+<!-- Lista de Aprobaciones Pendientes - Versión Mejorada -->
+{% if pendientes %}
+<div class="divide-y divide-surface-200 dark:divide-surface-700">
+    {% for apr in pendientes %}
+    <div class="p-5 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors animate-on-load stagger-{{ loop.index }}" style="animation-delay: {{ loop.index * 50 }}ms;" hx-target="this" hx-swap="outerHTML">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="badge badge-pendiente flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-warning animate-pulse"></span>
+                        Pendiente
+                    </span>
+                    <span class="badge bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 text-xs font-mono">
+                        ID: {{ apr.id }}
+                    </span>
+                    <span class="badge bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 text-xs">
+                        {{ apr.timestamp_utc|format_time_utc if apr.timestamp_utc else 'N/A' }}
+                    </span>
+                </div>
+                
+                <p class="font-medium text-surface-900 dark:text-surface-50 mb-2">{{ apr.action or 'Acción desconocida' }}</p>
+                
+                {% if apr.payload %}
+                <details class="group">
+                    <summary class="text-xs text-surface-500 dark:text-surface-400 cursor-pointer flex items-center gap-1">
+                        Ver detalles de la solicitud
+                        <i class="fas fa-chevron-down transition-transform group-open:rotate-180"></i>
+                    </summary>
+                    <div class="mt-2 p-3 rounded-lg bg-surface-100 dark:bg-surface-800 font-mono text-xs text-surface-700 dark:text-surface-300 max-h-40 overflow-auto scrollbar-thin">
+                        <pre>{{ apr.payload|tojson(indent=2) }}</pre>
+                    </div>
+                </details>
+                {% endif %}
+            </div>
+            
+            <div class="flex flex-col sm:flex-row gap-2 sm:ml-4">
+                <form hx-post="/aprobar/{{ apr.id }}/aprobado" hx-target="#aprobaciones-pendientes" hx-swap="outerHTML" class="w-full sm:w-auto">
+                    <button type="submit" class="btn-success w-full sm:w-auto group" onclick="return confirm('¿Estás seguro de aprobar esta solicitud?')">
+                        <i class="fas fa-check mr-2 group-hover:scale-110 transition-transform"></i>
+                        <span>Aprobar</span>
+                    </button>
+                </form>
+                <form hx-post="/aprobar/{{ apr.id }}/rechazado" hx-target="#aprobaciones-pendientes" hx-swap="outerHTML" class="w-full sm:w-auto">
+                    <button type="submit" class="btn-danger w-full sm:w-auto group" onclick="return confirm('¿Estás seguro de rechazar esta solicitud?')">
+                        <i class="fas fa-times mr-2 group-hover:scale-110 transition-transform"></i>
+                        <span>Rechazar</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state py-16 animate-fade-in">
+    <div class="w-20 h-20 rounded-full bg-success-light dark:bg-success-dark/30 flex items-center justify-center mx-auto mb-4 animate-bounce-subtle">
+        <i class="fas fa-check-circle text-4xl text-success"></i>
+    </div>
+    <h3 class="text-lg font-medium text-surface-900 dark:text-surface-50 mb-1">Sin solicitudes pendientes</h3>
+    <p class="text-surface-600 dark:text-surface-400">Todas las acciones han sido procesadas</p>
+    <p class="text-xs text-surface-500 dark:text-surface-400 mt-2">El sistema está al día</p>
+</div>
+{% endif %}

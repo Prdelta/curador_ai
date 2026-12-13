@@ -1,0 +1,120 @@
+<!-- Tabla de Eventos - Versión Mejorada -->
+{% set total = eventos|length %}
+{% set alertas = eventos|selectattr('type', 'equalto', 'alerta')|list|length %}
+{% set analisis = eventos|selectattr('type', 'equalto', 'analisis')|list|length %}
+{% set sensor = eventos|selectattr('type', 'equalto', 'sensor')|list|length %}
+
+<!-- Actualizar stats via Alpine si está disponible -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const stats = { total: {{ total }}, alertas: {{ alertas }}, analisis: {{ analisis }}, sensor: {{ sensor }} };
+        Object.keys(stats).forEach(key => {
+            const el = document.getElementById('stat-' + key);
+            if (el) el.textContent = stats[key];
+        });
+    });
+</script>
+
+<div class="overflow-x-auto">
+    {% if eventos %}
+    <table class="w-full" role="table">
+        <thead class="bg-surface-50 dark:bg-surface-800/50">
+            <tr>
+                <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">ID</th>
+                <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Tipo</th>
+                <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Agente</th>
+                <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Severidad</th>
+                <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Timestamp</th>
+                <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Trace ID</th>
+                <th class="px-4 py-3 text-left font-medium text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Detalle</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-surface-200 dark:divide-surface-700">
+            {% for evt in eventos %}
+            <tr class="hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors animate-on-load stagger-{{ loop.index }}" style="animation-delay: {{ loop.index * 30 }}ms;">
+                <td class="px-4 py-3 font-mono text-sm text-surface-900 dark:text-surface-50">{{ evt.id }}</td>
+                <td class="px-4 py-3">
+                    <span class="badge {% if evt.type == 'sensor' %}bg-primary-light text-primary-700 dark:bg-primary-dark/30 text-primary-300{% elif evt.type == 'analisis' %}bg-purple-light text-purple-700 dark:bg-purple-dark/30 text-purple-300{% elif evt.type == 'alerta' %}bg-danger-light text-danger-700 dark:bg-danger-dark/30 text-danger-300{% else %}bg-surface-100 text-surface-700 dark:bg-surface-800 text-surface-300{% endif %}">
+                        <i class="fas fa-{% if evt.type == 'sensor' %}thermometer{% elif evt.type == 'analisis' %}chart-line{% elif evt.type == 'alerta' %}exclamation-triangle{% else %}cog{% endif %} mr-1"></i>
+                        {{ evt.type }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 font-medium text-surface-900 dark:text-surface-50">{{ evt.agent }}</td>
+                <td class="px-4 py-3">
+                    <span class="badge {% if evt.severity == 'baja' %}badge-bajo{% elif evt.severity == 'media' %}badge-medio{% elif evt.severity == 'alta' %}badge-alto{% elif evt.severity == 'critica' %}badge-critico{% else %}bg-surface-100 text-surface-700{% endif %}">
+                        {{ evt.severity|upper }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs text-surface-600 dark:text-surface-400">{{ evt.timestamp_utc|format_time_utc if evt.timestamp_utc else 'N/A' }}</td>
+                <td class="px-4 py-3 font-mono text-xs text-surface-500 dark:text-surface-400 max-w-xs truncate">{{ evt.trace_id }}</td>
+                <td class="px-4 py-3">
+                    <button type="button" 
+                            class="btn-ghost p-1.5 rounded-lg text-xs" 
+                            onclick="showEventDetail({{ evt|tojson }})"
+                            aria-label="Ver detalles del evento {{ evt.id }}">
+                        <i class="fas fa-eye text-surface-400 hover:text-primary-600"></i>
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state py-16">
+        <div class="w-20 h-20 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mx-auto mb-4">
+            <i class="fas fa-inbox text-4xl text-surface-300 dark:text-surface-600"></i>
+        </div>
+        <h3 class="text-lg font-medium text-surface-900 dark:text-surface-50 mb-1">No hay eventos registrados</h3>
+        <p class="text-surface-600 dark:text-surface-400">No se encontraron eventos para <strong>{{ fecha }}</strong></p>
+        <p class="text-xs text-surface-500 dark:text-surface-400 mt-2">Intenta con otra fecha o verifica la conexión del sensor</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal para detalle de evento (simple) -->
+<div id="event-detail-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="$dispatch({type: 'close-modal'})"></div>
+    <div class="relative max-w-2xl mx-auto mt-20 bg-white dark:bg-surface-900 rounded-2xl shadow-2xl border border-surface-200 dark:border-surface-700 animate-scale-in">
+        <div class="p-5 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
+            <h3 id="modal-title" class="text-lg font-semibold text-surface-900 dark:text-surface-50">Detalle del Evento</h3>
+            <button @click="$dispatch({type: 'close-modal'})" class="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors" aria-label="Cerrar">
+                <i class="fas fa-times text-xl text-surface-500"></i>
+            </button>
+        </div>
+        <div class="p-5 max-h-96 overflow-auto">
+            <pre id="modal-content" class="font-mono text-sm bg-surface-100 dark:bg-surface-800 rounded-xl p-4 overflow-auto"><code></code></pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Función global para mostrar detalle
+    window.showEventDetail = function(evento) {
+        const modal = document.getElementById('event-detail-modal');
+        const content = document.querySelector('#modal-content code');
+        if (modal && content) {
+            content.textContent = JSON.stringify(evento, null, 2);
+            modal.classList.remove('hidden');
+            // Focus trap
+            const focusable = modal.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+            if (focusable) focusable.focus();
+        }
+    };
+    
+    // Cerrar modal con Escape
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const modal = document.getElementById('event-detail-modal');
+            if (modal && !modal.classList.contains('hidden')) {
+                modal.classList.add('hidden');
+            }
+        }
+    });
+    
+    // Click fuera cierra modal
+    document.getElementById('event-detail-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'event-detail-modal') {
+            e.currentTarget.classList.add('hidden');
+        }
+    });
+</script>

@@ -1,0 +1,251 @@
+<!-- Resultado de Consulta RAG - Versión Mejorada -->
+{% set salida = resultado.salida if resultado.salida else {} %}
+
+<div class="space-y-5 animate-fade-in-up" id="consulta-resultado">
+    
+    <!-- Header del resultado -->
+    <div class="card border-l-4 {% if salida.risk_level == 'bajo' %}border-success{% elif salida.risk_level == 'medio' %}border-warning{% elif salida.risk_level == 'alto' %}border-danger{% else %}border-surface-300{% endif %} overflow-hidden">
+        <div class="p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center">
+                        <i class="fas fa-reply text-primary-600"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold text-surface-900 dark:text-surface-50">Respuesta Generada</h3>
+                        <p class="text-sm text-surface-500 dark:text-surface-400 mt-0.5">
+                            Modo: <span class="font-medium text-primary-700 dark:text-primary-300">{{ resultado.ruta or 'Deliberación' }}</span>
+                            {% if resultado.aprobado %}
+                                <span class="ml-2 badge badge-aprobado"><i class="fas fa-check mr-1"></i> Aprobado</span>
+                            {% else %}
+                                <span class="ml-2 badge badge-pendiente"><i class="fas fa-clock mr-1"></i> Pendiente</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-3 pt-4 border-t border-surface-200 dark:border-surface-700">
+                    <span class="risk-badge {% if salida.risk_level == 'bajo' %}bajo{% elif salida.risk_level == 'medio' %}medio{% elif salida.risk_level == 'alto' %}alto{% elif salida.risk_level == 'critico' %}critico{% else %}bajo{% endif %}">
+                        <i class="fas fa-{% if salida.risk_level == 'bajo' %}shield-alt{% elif salida.risk_level == 'medio' %}exclamation-triangle{% elif salida.risk_level in ['alto', 'critico'] %}radiation{% else %}question-circle{% endif %} mr-1.5"></i>
+                        Riesgo: {{ salida.risk_level|upper if salida.risk_level else 'N/A' }}
+                    </span>
+                    <span class="badge {% if salida.needs_human %}badge-alto{% else %}badge-bajo{% endif %}">
+                        <i class="fas fa-{% if salida.needs_human %}user-check{% else %}robot{% endif %} mr-1"></i>
+                        {% if salida.needs_human %}Requiere Humano{% else %}Automático{% endif %}
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-surface-500 dark:text-surface-400">Confianza</span>
+                        <div class="w-24 confidence-bar">
+                            <div class="confidence-fill" style="width: {{ (salida.confidence or 0) * 100 }}%;"></div>
+                        </div>
+                        <span class="font-mono font-semibold text-surface-900 dark:text-surface-50 w-12 text-right">{{ "%.0f"|format((salida.confidence or 0) * 100) }}%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resumen -->
+    {% if salida.summary %}
+    <div class="card animate-on-load stagger-1">
+        <div class="card-body">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <i class="fas fa-file-alt text-primary-600"></i>
+                </div>
+                <div class="flex-1">
+                    <h4 class="font-medium text-surface-900 dark:text-surface-50 mb-2">Resumen Ejecutivo</h4>
+                    <p class="text-surface-700 dark:text-surface-300 leading-relaxed">{{ salida.summary }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Citas Obligatorias -->
+    {% if salida.evidence %}
+    <div class="card animate-on-load stagger-2">
+        <div class="card-header flex items-center justify-between">
+            <h4 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                <i class="fas fa-quote-left text-amber-500"></i>
+                Citas Obligatorias
+                <span class="badge badge-primary">{{ salida.evidence|length }}</span>
+            </h4>
+        </div>
+        <div class="card-body p-0">
+            <div class="divide-y divide-surface-200 dark:divide-surface-700">
+                {% for cite in salida.evidence %}
+                <div class="cite-expander p-5 animate-on-load stagger-{{ loop.index }}" style="animation-delay: {{ loop.index * 50 }}ms;">
+                    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 mb-3">
+                                <span class="font-medium text-surface-900 dark:text-surface-50">Cita #{{ loop.index }}</span>
+                                <span class="badge badge-primary">
+                                    <i class="fas fa-book mr-1"></i> {{ cite.source or 'Fuente desconocida' }}
+                                </span>
+                                <span class="badge bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300">
+                                    <i class="fas fa-file-alt mr-1"></i> Pág. {{ cite.page or '?' }}
+                                </span>
+                            </div>
+                            <blockquote class="border-l-3 border-primary-500 pl-4 italic text-surface-700 dark:text-surface-300 relative">
+                                <span class="text-3xl text-primary-200 dark:text-primary-800 opacity-50 absolute -left-4 -top-2">"</span>
+                                "{{ cite.quote or 'Sin cita disponible' }}"
+                                <span class="text-3xl text-primary-200 dark:text-primary-800 opacity-50 absolute -right-4 -bottom-4">"</span>
+                            </blockquote>
+                        </div>
+                        <div class="flex-shrink-0">
+                            <button class="btn-ghost p-2 rounded-lg" title="Copiar cita" onclick="navigator.clipboard.writeText('{{ cite.quote | escapejs }}')">
+                                <i class="fas fa-copy text-surface-400 hover:text-primary-600"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="card animate-on-load stagger-2 border-l-4 border-warning">
+        <div class="card-body">
+            <div class="flex items-center gap-3 p-3 rounded-lg bg-warning-light dark:bg-warning-dark/30">
+                <i class="fas fa-exclamation-triangle text-warning text-xl"></i>
+                <div>
+                    <p class="font-medium text-warning-dark dark:text-warning">Sin evidencia citada</p>
+                    <p class="text-sm text-warning-dark/70 dark:text-warning/70">La respuesta no incluye referencias documentales verificables</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Recomendaciones -->
+    {% if salida.recommendations %}
+    <div class="card animate-on-load stagger-3">
+        <div class="card-header flex items-center justify-between">
+            <h4 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                <i class="fas fa-lightbulb text-amber-500"></i>
+                Recomendaciones
+                <span class="badge badge-warning">{{ salida.recommendations|length }}</span>
+            </h4>
+        </div>
+        <div class="card-body p-0">
+            <div class="divide-y divide-surface-200 dark:divide-surface-700">
+                {% for rec in salida.recommendations %}
+                <div class="p-5 animate-on-load stagger-{{ loop.index }}" style="animation-delay: {{ loop.index * 50 }}ms;">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div class="flex-1 min-w-0">
+                            <p class="font-medium text-surface-900 dark:text-surface-50 mb-2">{{ rec.action }}</p>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="badge {% if rec.priority == 'alta' %}badge-alto{% elif rec.priority == 'media' %}badge-medio{% else %}badge-bajo{% endif %}">
+                                    <i class="fas fa-{% if rec.priority == 'alta' %}arrow-up{% elif rec.priority == 'media' %}minus{% else %}arrow-down{% endif %} mr-1"></i>
+                                    Prioridad: {{ rec.priority|upper }}
+                                </span>
+                                <span class="badge bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300">
+                                    <i class="fas fa-calendar mr-1"></i> {{ rec.deadline or 'N/A' }}
+                                </span>
+                                {% if rec.requires_human %}
+                                <span class="badge badge-alto animate-pulse">
+                                    <i class="fas fa-user-check mr-1"></i> Requiere aprobación humana
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Metadatos y Auditoría -->
+    <div class="card animate-on-load stagger-4">
+        <div class="card-header flex items-center justify-between">
+            <h4 class="font-semibold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                <i class="fas fa-info-circle text-surface-500"></i>
+                Metadatos y Auditoría
+            </h4>
+            <span class="text-xs text-surface-500 dark:text-surface-400 font-mono">{{ resultado.ruta or 'N/A' }}</span>
+        </div>
+        <div class="card-body">
+            <dl class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                    <dt class="text-surface-500 dark:text-surface-400 mb-1">Ruta de decisión</dt>
+                    <dd class="font-mono text-xs text-surface-700 dark:text-surface-300">{{ resultado.ruta or 'N/A' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-surface-500 dark:text-surface-400 mb-1">Estado aprobación</dt>
+                    <dd class="font-medium {% if resultado.aprobado %}text-success{% else %}text-danger{% endif %} flex items-center gap-1">
+                        {% if resultado.aprobado %}
+                            <i class="fas fa-check-circle"></i> Aprobado
+                        {% else %}
+                            <i class="fas fa-clock"></i> Pendiente
+                        {% endif %}
+                    </dd>
+                </div>
+                <div class="md:col-span-2">
+                    <dt class="text-surface-500 dark:text-surface-400 mb-1">Motivos de auditoría</dt>
+                    <dd class="font-mono text-xs text-surface-700 dark:text-surface-300">{{ resultado.motivos_auditoria|join('; ') if resultado.motivos_auditoria else 'Sin motivos registrados' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-surface-500 dark:text-surface-400 mb-1">Confianza</dt>
+                    <dd class="font-mono font-semibold text-surface-900 dark:text-surface-50">{{ "%.2f"|format(salida.confidence or 0) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-surface-500 dark:text-surface-400 mb-1">Requiere humano</dt>
+                    <dd class="font-medium {% if salida.needs_human %}text-danger{% else %}text-success{% endif %}">{{ 'Sí' if salida.needs_human else 'No' }}</dd>
+                </div>
+                <div class="md:col-span-2">
+                    <dt class="text-surface-500 dark:text-surface-400 mb-1">Timestamp</dt>
+                    <dd class="font-mono text-xs text-surface-700 dark:text-surface-300">{{ now.strftime('%Y-%m-%d %H:%M:%S UTC') }}</dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+
+    <!-- Error handling -->
+    {% if resultado.error %}
+    <div class="card border-l-4 border-danger animate-shake">
+        <div class="card-body">
+            <div class="flex items-center gap-3 p-4 rounded-lg bg-danger-light dark:bg-danger-dark/30">
+                <i class="fas fa-times-circle text-danger text-xl"></i>
+                <div>
+                    <p class="font-medium text-danger-dark dark:text-danger">Error en la consulta</p>
+                    <p class="text-sm text-danger-dark/70 dark:text-danger/70 mt-1">{{ resultado.error }}</p>
+                </div>
+                <button hx-post="/consulta" hx-target="#resultado-consulta" hx-vals='{"pregunta": "", "material": "papel"}' class="ml-auto btn-ghost text-sm">
+                    <i class="fas fa-redo mr-1"></i> Reintentar
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- Estilos adicionales para este partial -->
+<style>
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+        20%, 40%, 60%, 80% { transform: translateX(4px); }
+    }
+    .animate-shake { animation: shake 0.5s ease-in-out; }
+</style>
+
+<script>
+    // Animar barras de confianza al hacer scroll
+    document.addEventListener('htmx:afterSwap', (evt) => {
+        if (evt.detail.target.id === 'resultado-consulta' || evt.detail.target.closest('#consulta-resultado')) {
+            const fills = document.querySelectorAll('.confidence-fill');
+            fills.forEach(fill => {
+                const width = fill.style.width;
+                fill.style.width = '0%';
+                requestAnimationFrame(() => {
+                    fill.style.transition = 'width 0.8s ease-out';
+                    fill.style.width = width;
+                });
+            });
+        }
+    });
+</script>

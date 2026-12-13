@@ -1,0 +1,138 @@
+<!-- Detalle del Sensor - Versión Mejorada -->
+<div class="card animate-fade-in-up overflow-hidden">
+    <div class="card-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary-dark/30 flex items-center justify-center">
+                <i class="fas fa-sensor text-primary-600"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-semibold text-surface-900 dark:text-surface-50">Detalle del Sensor</h3>
+                <p class="text-xs text-surface-500 dark:text-surface-400">Información detallada de la ventana de medición actual</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="sensor-status {% if sdata.estado == 'ok' %}ok{% elif sdata.estado == 'caducado' %}caducado{% else %}error{% endif %}">
+                {{ sdata.estado|upper if sdata.estado else 'DESCONOCIDO' }}
+            </span>
+        </div>
+    </div>
+    
+    <div class="card-body">
+        {% if sdata %}
+        <!-- Grid de métricas principales -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <!-- Estado -->
+            <div class="p-4 rounded-xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 animate-on-load stagger-1">
+                <p class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Estado</p>
+                <p class="text-xl font-bold {% if sdata.estado == 'ok' %}text-success{% elif sdata.estado == 'caducado' %}text-warning{% else %}text-danger{% endif %}">
+                    {{ sdata.estado|upper if sdata.estado else 'DESCONOCIDO' }}
+                </p>
+            </div>
+            
+            <!-- Última Medición -->
+            <div class="p-4 rounded-xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 animate-on-load stagger-2">
+                <p class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Última Medición</p>
+                <p class="font-mono text-lg font-semibold text-surface-900 dark:text-surface-50">
+                    {{ sdata.ultima.temperature_c if sdata.ultima else '?' }}°C / {{ sdata.ultima.humidity_pct if sdata.ultima else '?' }}%
+                </p>
+            </div>
+            
+            <!-- Ventana de Datos -->
+            <div class="p-4 rounded-xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 animate-on-load stagger-3">
+                <p class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Ventana Activa</p>
+                <p class="font-mono text-xl font-semibold text-surface-900 dark:text-surface-50">
+                    {{ sdata.minutos_con_datos or '?' }} / {{ sdata.ventana_minutos or '?' }} min
+                </p>
+                <div class="mt-2 h-2 bg-surface-200 dark:bg-surface-700 rounded-full overflow-hidden">
+                    <div class="h-full bg-primary-500 rounded-full transition-all duration-500" style="width: {% if sdata.ventana_minutos and sdata.minutos_con_datos %}{{ (sdata.minutos_con_datos / sdata.ventana_minutos * 100) | round }}%{% else %}0%{% endif %};"></div>
+                </div>
+            </div>
+            
+            <!-- Huecos -->
+            <div class="p-4 rounded-xl {% if sdata.huecos_minutos and sdata.huecos_minutos|length > 0 %}bg-warning-light dark:bg-warning-dark/30 border border-warning/20{% else %}bg-success-light dark:bg-success-dark/30 border border-success/20{% endif %} animate-on-load stagger-4">
+                <p class="text-xs font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider mb-1">Huecos Detectados</p>
+                <p class="font-mono text-3xl font-semibold {% if sdata.huecos_minutos and sdata.huecos_minutos|length > 0 %}text-warning{% else %}text-success{% endif %}">
+                    {{ sdata.huecos_minutos|length if sdata.huecos_minutos else 0 }}
+                </p>
+            </div>
+        </div>
+
+        <!-- Detalle de huecos si existen -->
+        {% if sdata.huecos_minutos and sdata.huecos_minutos|length > 0 %}
+        <div class="mt-4 p-4 rounded-xl bg-warning-light dark:bg-warning-dark/30 border border-warning/20 animate-fade-in">
+            <div class="flex items-start gap-3">
+                <div class="w-8 h-8 rounded-xl bg-warning/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <i class="fas fa-exclamation-triangle text-warning"></i>
+                </div>
+                <div class="flex-1">
+                    <p class="font-medium text-warning-dark dark:text-warning mb-1">{{ sdata.huecos_minutos|length }} minutos con huecos de datos detectados</p>
+                    <details class="group">
+                        <summary class="text-sm cursor-pointer text-warning-dark dark:text-warning flex items-center gap-1">
+                            Ver minutos afectados
+                            <i class="fas fa-chevron-down transition-transform group-open:rotate-180"></i>
+                        </summary>
+                        <div class="mt-3 p-3 rounded-lg bg-surface-100 dark:bg-surface-800 font-mono text-xs text-warning-dark dark:text-warning max-h-40 overflow-auto scrollbar-thin">
+                            {% for minuto in sdata.huecos_minutos %}
+                                <span class="block">{{ minuto }}</span>
+                            {% endfor %}
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="mt-4 p-4 rounded-xl bg-success-light dark:bg-success-dark/30 border border-success/20 animate-fade-in">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-success/20 flex items-center justify-center">
+                    <i class="fas fa-check-circle text-success"></i>
+                </div>
+                <div>
+                    <p class="font-medium text-success-dark dark:text-success">No hay huecos de datos en la ventana actual</p>
+                    <p class="text-sm text-success-dark/70 dark:text-success/70 mt-0.5">La integridad de los datos es del 100%</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Información adicional si hay datos de última medición -->
+        {% if sdata.ultima %}
+        <div class="mt-6 pt-6 border-t border-surface-200 dark:border-surface-700">
+            <h4 class="text-sm font-semibold text-surface-900 dark:text-surface-50 mb-4 flex items-center gap-2">
+                <i class="fas fa-chart-line text-primary-500"></i> Última Lectura Completa
+            </h4>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/50">
+                    <p class="text-xs text-surface-500 dark:text-surface-400">Temperatura</p>
+                    <p class="font-mono text-lg font-semibold text-danger">{{ sdata.ultima.temperature_c }} °C</p>
+                </div>
+                <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/50">
+                    <p class="text-xs text-surface-500 dark:text-surface-400">Humedad</p>
+                    <p class="font-mono text-lg font-semibold text-primary-600">{{ sdata.ultima.humidity_pct }} %</p>
+                </div>
+                <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/50">
+                    <p class="text-xs text-surface-500 dark:text-surface-400">Luz (raw)</p>
+                    <p class="font-mono text-lg font-semibold text-warning">{{ sdata.ultima.light_raw }}</p>
+                </div>
+                <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/50">
+                    <p class="text-xs text-surface-500 dark:text-surface-400">PIR</p>
+                    <p class="font-mono text-lg font-semibold {% if sdata.ultima.pir %}text-success{% else %}text-surface-500{% endif %}">
+                        {% if sdata.ultima.pir %}Movimiento{% else %}Sin movimiento{% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+    {% else %}
+        <div class="text-center py-12 animate-fade-in">
+            <div class="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-exclamation-circle text-3xl text-surface-400"></i>
+            </div>
+            <p class="text-surface-600 dark:text-surface-400">No se pudo cargar el detalle del sensor</p>
+            <button hx-get="/api/sensor-detalle" hx-target="#sensor-detalle" hx-swap="innerHTML" class="btn-primary mt-4" aria-label="Reintentar">
+                <i class="fas fa-sync-alt mr-2"></i> Reintentar
+            </button>
+        </div>
+    {% endif %}
+    </div>
+</div>
