@@ -238,6 +238,17 @@ def obtener_aprobacion(accion: str, path: Path | None = None) -> dict | None:
     return dict(fila) if fila else None
 
 
+def marcar_aprobacion_ejecutada(aprobacion_id: int, path: Path | None = None) -> bool:
+    """Marca una aprobación consumida tras ejecutar correctamente su acción."""
+    path = path or settings.base_db_path
+    with closing(connect(path)) as con, con:
+        cur = con.execute(
+            "UPDATE approvals SET status = 'ejecutado' WHERE id = ? AND status = 'aprobado'",
+            (aprobacion_id,),
+        )
+        return cur.rowcount > 0
+
+
 def listar_aprobaciones(
     estado: str | None = None, path: Path | None = None
 ) -> list[dict]:

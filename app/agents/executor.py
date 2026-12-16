@@ -22,6 +22,7 @@ from app.db import (
     SEVERIDAD_ERROR,
     SEVERIDAD_INFO,
     clave_aprobacion,
+    marcar_aprobacion_ejecutada,
     obtener_aprobacion,
     registrar_ejecucion_agente,
     registrar_evento,
@@ -110,7 +111,11 @@ class ExecutorAgent:
                 return "pendiente_aprobacion", "Aprobación pendiente.", aprobacion["id"]
             if estado == "rechazado":
                 return "rechazado", "La acción fue rechazada por una persona.", aprobacion["id"]
-            return "aprobado", "Acción aprobada por una persona.", aprobacion["id"]
+            if estado == "ejecutado":
+                return "ejecutado", "La acción ya fue ejecutada.", aprobacion["id"]
+            if estado == "aprobado":
+                return "aprobado", "Acción aprobada por una persona.", aprobacion["id"]
+            return "error", f"Estado de aprobación desconocido: {estado}.", aprobacion["id"]
         except FileNotFoundError:
             return (
                 "error",
@@ -169,6 +174,12 @@ class ExecutorAgent:
             if self._requiere_aprobacion(tarea.tool, tarea):
                 clave = clave_aprobacion(plan.trace_id, tarea.id, tarea.tool)
                 estado, detalle, id_aprobacion = self._evaluar_aprobacion(clave, plan.trace_id)
+                if estado == "ejecutado":
+                    resultados.append(ResultadoTarea(
+                        tarea.id, tarea.tool, "ok", detalle,
+                        aprobacion_id=id_aprobacion,
+                    ))
+                    continue
                 if estado != "aprobado":
                     resultados.append(ResultadoTarea(
                         tarea.id, tarea.tool, estado, detalle,
@@ -178,6 +189,8 @@ class ExecutorAgent:
                 # Ejecutar con aprobación
                 ejecutada = self._ejecutar(tarea, plan.trace_id)
                 ejecutada.aprobacion_id = id_aprobacion
+                if ejecutada.estado == "ok" and id_aprobacion is not None:
+                    marcar_aprobacion_ejecutada(id_aprobacion, path=self.db_path)
                 resultados.append(ejecutada)
                 continue
 

@@ -35,12 +35,31 @@ def test_endpoint_arranca_simulador_e_inyecta(monkeypatch):
     from app.main import app
 
     llamadas = []
+    timers = []
+
+    class TimerFalso:
+        def __init__(self, delay, callback):
+            self.delay = delay
+            self.callback = callback
+            self.daemon = False
+            timers.append(self)
+
+        def start(self):
+            llamadas.append("programado")
+
     monkeypatch.setattr("app.main.simulator_status", lambda: {"active": False})
     monkeypatch.setattr("app.main.start_simulator", lambda: llamadas.append("start"))
     monkeypatch.setattr("app.main.activar_riesgo",
-                        lambda segundos: llamadas.append(segundos) or {"activo": True})
+                        lambda segundos: llamadas.append(segundos) or {
+                            "activo": True,
+                            "until": "2026-12-16T12:00:15+00:00",
+                        })
     monkeypatch.setattr("app.main.solicitar_ciclo", lambda: llamadas.append("ciclo"))
+    monkeypatch.setattr("app.main.threading.Timer", TimerFalso)
 
     r = TestClient(app).post("/api/curador/demo/riesgo", json={"segundos": 15})
     assert r.status_code == 200
-    assert llamadas == ["start", 15, "ciclo"]
+    assert llamadas == ["start", 15, "programado"]
+    assert r.json()["evaluacion_despues_de_minuto_completo"] is True
+    assert timers[0].delay > 0
+    assert timers[0].daemon is True

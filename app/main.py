@@ -9,7 +9,9 @@ La API NO se inicia automáticamente; se arranca con `python -m app.main`.
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 import json
+import threading
 from time import perf_counter
 from typing import Literal
 import uuid
@@ -17,11 +19,13 @@ import uuid
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from pydantic import Field as PydanticField
 
 from app.config import settings
 from app.db import (
     EVENT_AGENTE,
     SEVERIDAD_INFO,
+    inicializar_tablas,
     listar_aprobaciones,
     leer_eventos_del_dia,
     leer_ultimo_evento,
@@ -38,6 +42,7 @@ from app.simulation import (
     estado_riesgo,
 )
 from app.orchestrator.ciclo import (
+    reanudar_aprobaciones,
     start_scheduler,
     stop_scheduler,
     solicitar_ciclo,
@@ -72,6 +77,10 @@ class SimulacionRequest(BaseModel):
     active: bool
 
 
+class DemoRiesgoRequest(BaseModel):
+    segundos: int | None = PydanticField(default=None, ge=1, le=300)
+
+
 @app.get("/health")
 def health():
     """Comprobación rápida de que la API está viva."""
@@ -92,6 +101,10 @@ def simulacion_control(body: SimulacionRequest):
 
 @app.on_event("startup")
 def iniciar_scheduler_al_arrancar_api():
+    # Resume already approved HITL tasks before starting new periodic cycles.
+    if settings.base_db_path.exists():
+        inicializar_tablas(settings.base_db_path)
+    reanudar_aprobaciones()
     if settings.ciclo_habilitado:
         start_scheduler()
 
@@ -263,6 +276,7 @@ def curador_aprobar(body: AprobacionRequest):
             status_code=404,
             detail="Solicitud no encontrada o ya resuelta.",
         )
+    reanudar_aprobaciones()
     return {
         "solicitud_id": body.solicitud_id,
         "decision": body.decision,
@@ -316,13 +330,27 @@ def curador_deliberacion(trace_id: str | None = None):
 
 
 @app.post("/api/curador/demo/riesgo")
-def demo_riesgo(segundos: int = 15):
+def demo_riesgo(body: DemoRiesgoRequest):
     """Inyecta riesgo durante N segundos (arranca el simulador si está detenido)."""
+    segundos = body.segundos or settings.demo_riesgo_segundos
     if not simulator_status().get("active"):
         start_simulator()
-    activar_riesgo(segundos)
-    solicitar_ciclo()
-    return {"ok": True, "segundos": segundos}
+    ventana = activar_riesgo(segundos)
+    # Predictor intentionally evaluates completed minutes. Schedule an extra
+    # cycle after the minute containing the final injected sample is complete.
+    fin = datetime.fromisoformat(ventana["until"])
+    ahora = datetime.now(timezone.utc)
+    siguiente_minuto = fin.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    delay = max(0.1, (siguiente_minuto - ahora).total_seconds() + 1.0)
+    timer = threading.Timer(delay, solicitar_ciclo)
+    timer.daemon = True
+    timer.start()
+    return {
+        "ok": True,
+        "segundos": segundos,
+        "ciclo_programado": settings.ciclo_habilitado,
+        "evaluacion_despues_de_minuto_completo": True,
+    }
 
 
 @app.get("/api/curador/demo/riesgo")

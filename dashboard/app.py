@@ -302,8 +302,10 @@ def inyectar_riesgo_demo():
     result = dashboard_service.api.demo_riesgo(15)
     if result.get("error"):
         flash(f"No se pudo inyectar riesgo: {result['error']}", "error")
+    elif not result.get("ciclo_programado", True):
+        flash("Riesgo inyectado (15 s), pero el ciclo automático está deshabilitado en la configuración.", "warning")
     else:
-        flash("Riesgo inyectado (15 s). El ciclo automático lo procesará.", "success")
+        flash("Riesgo inyectado (15 s). Se evaluará al cerrar el minuto de lecturas.", "success")
     return redirect(url_for("index", panel="resumen", _anchor="simulacion"))
 
 
