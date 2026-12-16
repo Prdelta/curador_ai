@@ -28,6 +28,8 @@ from app.db import (
     registrar_ejecucion_agente,
     registrar_evento,
     resolver_aprobacion,
+    leer_ultima_deliberacion,
+    leer_deliberaciones,
 )
 
 app = FastAPI(title="CuradorAI", version="0.2.0")
@@ -133,6 +135,7 @@ def curador_estado():
         "motivo": analista.motivo_riesgo,
         "ultimo_evento": leer_ultimo_evento(),
         "trace_id": trace_id,
+        "deliberacion": leer_ultima_deliberacion(),
     }
 
 
@@ -265,6 +268,32 @@ def curador_metricas():
 
     datos = json.loads(archivos[-1].read_text(encoding="utf-8"))
     return {"archivo": archivos[-1].name, "resultado": datos}
+
+
+@app.get("/api/curador/deliberacion")
+def curador_deliberacion(trace_id: str | None = None):
+    """Última deliberación agrupada por trace_id, o filtrada por trace_id."""
+    try:
+        if trace_id:
+            deliberaciones = leer_deliberaciones(trace_id=trace_id)
+            if not deliberaciones:
+                return None
+            return {
+                "trace_id": trace_id,
+                "rondas": [
+                    {
+                        "agente": d["agente"],
+                        "posicion": d["posicion"],
+                        "veredicto": d["veredicto"],
+                    }
+                    for d in deliberaciones
+                ],
+                "veredicto": deliberaciones[-1]["veredicto"] if deliberaciones else None,
+            }
+        else:
+            return leer_ultima_deliberacion()
+    except FileNotFoundError:
+        return None
 
 
 @app.get("/api/curador/agentes")
