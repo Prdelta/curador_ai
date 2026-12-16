@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from pathlib import Path
 from typing import Any
 import uuid
@@ -203,3 +205,90 @@ def run_ciclo(
         "salida": salida,
         "plan_tareas": plan_tareas,
     }
+
+
+# ─── Scheduler ───────────────────────────────────────────────────────────────
+
+_scheduler_lock = threading.Lock()
+_scheduler_thread: threading.Thread | None = None
+_scheduler_stop = threading.Event()
+_scheduler_pending = False
+_scheduler_interval = settings.ciclo_intervalo_segundos
+_scheduler_stats = {
+    "habilitado": False,
+    "activo": False,
+    "solicitado": False,
+    "ciclos": 0,
+    "ultimo_trace_id": None,
+    "ultimo_riesgo": None,
+}
+
+
+def _scheduler_loop() -> None:
+    global _scheduler_pending
+    while not _scheduler_stop.is_set():
+        time.sleep(0.1)
+        with _scheduler_lock:
+            if not _scheduler_pending:
+                continue
+            _scheduler_pending = False
+        try:
+            resultado = run_ciclo()
+            _scheduler_stats["ciclos"] += 1
+            _scheduler_stats["ultimo_trace_id"] = resultado["trace_id"]
+            _scheduler_stats["ultimo_riesgo"] = resultado["riesgo"]
+        except Exception:
+            pass  # Degradar sin matar el hilo
+
+
+def _ciclo_habilitado() -> bool:
+    from app.config import settings
+    return settings.ciclo_habilitado
+
+
+def _ciclo_intervalo() -> int:
+    from app.config import settings
+    return settings.ciclo_intervalo_segundos
+
+
+def start_scheduler(intervalo: float | None = None) -> None:
+    """Arranca el scheduler si está habilitado y no está ya corriendo."""
+    global _scheduler_thread, _scheduler_interval, _scheduler_stats, _scheduler_pending
+    with _scheduler_lock:
+        if _scheduler_thread and _scheduler_thread.is_alive():
+            return
+        if not _ciclo_habilitado():
+            return
+        _scheduler_interval = intervalo or _ciclo_intervalo()
+        _scheduler_stop.clear()
+        _scheduler_pending = False
+        _scheduler_stats["habilitado"] = True
+        _scheduler_stats["activo"] = True
+        _scheduler_thread = threading.Thread(target=_scheduler_loop, daemon=True)
+        _scheduler_thread.start()
+
+
+def stop_scheduler() -> None:
+    """Detiene el scheduler."""
+    global _scheduler_thread
+    with _scheduler_lock:
+        _scheduler_stop.set()
+        _scheduler_stats["activo"] = False
+        _scheduler_stats["habilitado"] = False
+    if _scheduler_thread:
+        _scheduler_thread.join(timeout=5)
+        _scheduler_thread = None
+
+
+def solicitar_ciclo() -> None:
+    """Solicita una ejecución inmediata del ciclo."""
+    global _scheduler_pending
+    with _scheduler_lock:
+        _scheduler_pending = True
+        _scheduler_stats["solicitado"] = True
+
+
+def estado_ciclo() -> dict:
+    """Estado del scheduler para la demo."""
+    with _scheduler_lock:
+        return dict(_scheduler_stats)

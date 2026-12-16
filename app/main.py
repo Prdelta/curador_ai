@@ -31,6 +31,18 @@ from app.db import (
     leer_ultima_deliberacion,
     leer_deliberaciones,
 )
+from app.simulation import (
+    start_simulator,
+    simulator_status,
+    activar_riesgo,
+    estado_riesgo,
+)
+from app.orchestrator.ciclo import (
+    start_scheduler,
+    stop_scheduler,
+    solicitar_ciclo,
+    estado_ciclo,
+)
 
 app = FastAPI(title="CuradorAI", version="0.2.0")
 
@@ -78,10 +90,17 @@ def simulacion_control(body: SimulacionRequest):
     return start_simulator() if body.active else stop_simulator()
 
 
+@app.on_event("startup")
+def iniciar_scheduler_al_arrancar_api():
+    if settings.ciclo_habilitado:
+        start_scheduler()
+
+
 @app.on_event("shutdown")
-def detener_simulador_al_cerrar_api():
+def detener_simulador_y_scheduler_al_cerrar_api():
     from app.simulation import stop_simulator
     stop_simulator()
+    stop_scheduler()
 
 
 @app.get("/api/curador/estado")
@@ -294,6 +313,28 @@ def curador_deliberacion(trace_id: str | None = None):
             return leer_ultima_deliberacion()
     except FileNotFoundError:
         return None
+
+
+@app.post("/api/curador/demo/riesgo")
+def demo_riesgo(segundos: int = 15):
+    """Inyecta riesgo durante N segundos (arranca el simulador si está detenido)."""
+    if not simulator_status().get("active"):
+        start_simulator()
+    activar_riesgo(segundos)
+    solicitar_ciclo()
+    return {"ok": True, "segundos": segundos}
+
+
+@app.get("/api/curador/demo/riesgo")
+def demo_riesgo_estado():
+    """Estado de la ventana de riesgo activa."""
+    return estado_riesgo()
+
+
+@app.get("/api/curador/ciclo")
+def curador_ciclo():
+    """Estado del scheduler del ciclo automático."""
+    return estado_ciclo()
 
 
 @app.get("/api/curador/agentes")
