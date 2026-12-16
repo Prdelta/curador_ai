@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+import requests
 from starlette.testclient import TestClient
 
 from app.config import settings
-from app.main import app as fastapi_app
 from app.utils.time import parse_iso_datetime
 
 logger = logging.getLogger(__name__)
@@ -37,19 +37,30 @@ class CuradorEstado:
     ultimo_evento: dict | None = None
     deliberacion: dict | None = None
     confianza: float = 0.0
+    trace_id: str | None = None
 
 
 class CuradorApiClient:
     """Cliente tipado para la API interna de CuradorAI."""
 
     def __init__(self, test_client: Optional[TestClient] = None):
-        self._client = test_client or TestClient(fastapi_app)
-        self._base_url = settings.llama_base_url
+        self._test_client = test_client
+        self._client = test_client or requests.Session()
+        self._base_url = f"http://{settings.api_host}:{settings.api_port}"
+
+    def _url(self, path: str) -> str:
+        return path if self._test_client is not None else f"{self._base_url}{path}"
 
     def _get(self, path: str, params: Optional[dict] = None) -> dict:
         """Realiza GET y retorna JSON o dict vacío en error."""
         try:
-            r = self._client.get(path, params=params)
+            if self._test_client is not None:
+                r = self._client.get(path, params=params)
+            else:
+                # Keep the local dashboard responsive when the API is stopped
+                # or wedged. These endpoints are local status reads and should
+                # fail fast so the UI can render its offline state.
+                r = self._client.get(self._url(path), params=params, timeout=1.5)
             if r.status_code == 200:
                 return r.json()
             logger.warning("API %s returned %s: %s", path, r.status_code, r.text)
@@ -60,7 +71,10 @@ class CuradorApiClient:
     def _post(self, path: str, json_data: dict) -> dict:
         """Realiza POST y retorna JSON o dict con error."""
         try:
-            r = self._client.post(path, json=json_data)
+            if self._test_client is not None:
+                r = self._client.post(path, json=json_data)
+            else:
+                r = self._client.post(self._url(path), json=json_data, timeout=300)
             if r.status_code == 200:
                 return r.json()
             logger.warning("API %s returned %s: %s", path, r.status_code, r.text)
@@ -99,6 +113,7 @@ class CuradorApiClient:
             ultimo_evento=data.get("ultimo_evento"),
             deliberacion=data.get("deliberacion"),
             confianza=data.get("confianza", 0.0),
+            trace_id=data.get("trace_id"),
         )
 
     def get_eventos(self, fecha: Optional[str] = None) -> list[dict]:
@@ -118,9 +133,22 @@ class CuradorApiClient:
         data = self._get("/api/curador/aprobaciones", params=params)
         return data.get("aprobaciones", [])
 
-    def consultar_rag(self, pregunta: str, material: str) -> dict:
+    def consultar_rag(self, pregunta: str, material: str,
+                      trace_id: str | None = None,
+                      datos_sensor: dict | None = None) -> dict:
         """Envía una consulta RAG al curador."""
-        return self._post("/api/curador/consulta", {"pregunta": pregunta, "material": material})
+        body = {"pregunta": pregunta, "material": material}
+        if trace_id:
+            body["trace_id"] = trace_id
+        if datos_sensor:
+            body["datos_sensor"] = datos_sensor
+        return self._post("/api/curador/consulta", body)
+
+    def simulacion_estado(self) -> dict:
+        return self._get("/api/curador/simulacion")
+
+    def simulacion_control(self, active: bool) -> dict:
+        return self._post("/api/curador/simulacion", {"active": active})
 
     def aprobar(self, solicitud_id: int, decision: str, por: str = "Usuario Dashboard") -> dict:
         """Aprueba o rechaza una solicitud."""
@@ -135,7 +163,10 @@ class CuradorApiClient:
     def health_check(self) -> bool:
         """Verifica si la API está disponible."""
         try:
-            r = self._client.get("/health")
+            if self._test_client is not None:
+                r = self._client.get("/health")
+            else:
+                r = self._client.get(self._url("/health"), timeout=1.5)
             return r.status_code == 200
         except Exception:
             return False

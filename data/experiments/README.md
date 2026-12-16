@@ -18,7 +18,7 @@ Directorio con salidas de `scripts/experimento.py`. Cada ejecución genera
 .\.venv\Scripts\python.exe scripts/experimento.py --modo deliberacion --escenarios data/conflict_scenarios.jsonl
 ```
 
-## Métricas (modo mock, sin llama-server)
+## Métricas (modo mock, sin Ollama)
 
 | Métrica | Significado |
 |---------|-------------|
@@ -32,8 +32,8 @@ Directorio con salidas de `scripts/experimento.py`. Cada ejecución genera
 El cliente LLM es un doble (`_CuradorFalsoEscenario`) que devuelve respuestas
 pre-declaradas desde `curator_rondas`. Esto mide **coordinación entre agentes**,
 no correctitud documental real. La correctitud de citas sobre el golden set
-solo se puede medir con `--cliente real` (requiere `llama-server` en :8080,
-bloqueado por Device Guard en este equipo).
+solo se puede medir con `--cliente real` (requiere el servicio Ollama local en
+`127.0.0.1:11434` y el modelo configurado en `.env`).
 
 Los escenarios están en `data/conflict_scenarios.jsonl` (12 ítems: 4
 convergentes ronda 1, 4 resueltos ronda 2, 4 escalamiento persistente).

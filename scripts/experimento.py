@@ -4,7 +4,7 @@ Uso:
     python scripts/experimento.py --modo cadena --escenarios data/conflict_scenarios.jsonl
     python scripts/experimento.py --modo deliberacion --escenarios data/conflict_scenarios.jsonl
 
-Requiere data/conflict_scenarios.jsonl. Funciona sin llama-server (cliente mock).
+Requiere data/conflict_scenarios.jsonl. Funciona sin Ollama (cliente mock).
 """
 
 from __future__ import annotations

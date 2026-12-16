@@ -4,9 +4,9 @@ Carga `data/golden_set/golden.jsonl`, ejecuta cada pregunta contra el sistema
 (Curador + Auditor) y calcula métricas. Guarda resultados en
 `data/golden_set/results_<fecha>.json`.
 
-Sin llama-server, este script valida la estructura y las métricas de negativa
+Sin Ollama, este script valida la estructura y las métricas de negativa
 correcta (los ítems fuera de alcance deben responderse con "no hay evidencia
-suficiente"). Con llama-server, ejecuta la consulta real.
+suficiente"). Con Ollama, ejecuta la consulta real.
 
 Uso:
     python scripts/evaluate.py
@@ -159,7 +159,7 @@ def evaluar_sistema(items: list[dict]) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluación del set dorado de CuradorAI")
     parser.add_argument("--modo", choices=["estructura", "completo"], default="estructura",
-                        help="estructura: solo valida el set; completo: ejecuta el sistema (requiere llama-server)")
+                        help="estructura: solo valida el set; completo: ejecuta el sistema (requiere Ollama y el modelo configurado)")
     args = parser.parse_args()
 
     items = cargar_golden()
@@ -179,7 +179,7 @@ def main() -> None:
           f"({neg['tasa']*100:.0f}%)")
 
     if args.modo == "estructura":
-        print("\nModo estructura: no se ejecuta el sistema (sin llama-server).")
+        print("\nModo estructura: no se ejecuta el sistema (sin Ollama).")
         print("Para ejecución real: python scripts/evaluate.py --modo completo")
         resultado = {
             "fecha": datetime.now(timezone.utc).isoformat(),
@@ -190,7 +190,7 @@ def main() -> None:
             "errores": errores,
         }
     else:
-        # Ejecución real con el sistema (requiere RAG ingestado y llama-server)
+        # Ejecución real con el sistema (requiere RAG ingestado y Ollama)
         print("\nModo completo: ejecutando Curador + Auditor sobre el set dorado...")
         sistema = evaluar_sistema(items)
         print(f"\nCorrectas: {sistema['correctas']}/{sistema['total']} "
@@ -198,7 +198,7 @@ def main() -> None:
         print(f"Por categoría: {sistema['por_categoria']}")
         print(f"Rutas: {sistema['rutas']}  |  latencia media: {sistema['latencia_media_ms']} ms")
         if sistema["rutas"].get("sin_servidor", 0) > 0:
-            print("\nAVISO: llama-server no está disponible; las preguntas con "
+            print("\nAVISO: Ollama no está disponible; las preguntas con "
                   "evidencia se responden con negativa. Enciende el servidor para "
                   "obtener la tasa real.")
         resultado = {

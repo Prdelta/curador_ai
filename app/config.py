@@ -16,11 +16,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
-    # --- LLM (llama-server, OpenAI-compatible) ---
-    llama_base_url: str = Field("http://127.0.0.1:8080/v1")
-    llama_model: str = Field("qwen")
-    llama_temperature: float = Field(0.0)
-    llama_num_ctx: int = Field(4096)
+    # --- LLM local: Ollama es el único proveedor de inferencia ---
+    ollama_base_url: str = Field("http://127.0.0.1:11434")
+    ollama_model: str = Field("qwen3.5:4b")
+    ollama_temperature: float = Field(0.0)
+    ollama_num_ctx: int = Field(4096)
 
     # --- Embeddings (CPU) ---
     # Repo completo: "multilingual-e5-small" a secas resuelve a

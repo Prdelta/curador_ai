@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from pathlib import Path
 import uuid
+from time import perf_counter
 
 from app.config import settings
 from app.db import registrar_ejecucion_agente, leer_ultima_medicion
@@ -39,15 +40,18 @@ class AnalystAgent:
         material: str = "papel",
         db_path: Path | None = None,
         config_path: Path | None = None,
+        trace_id: str | None = None,
     ):
         self.material = material
         self.db_path = db_path or settings.base_db_path
+        self.trace_id = trace_id
         # config_path permite apuntar el Predictor a otra base (p. ej. datos
         # sintéticos de prueba) sin modificar la configuración del proyecto base.
         self.config_path = config_path
 
     def ejecutar(self) -> ResultadoAnalista:
-        trace_id = str(uuid.uuid4())
+        trace_id = self.trace_id or str(uuid.uuid4())
+        started = perf_counter()
         predictor = Predictor(config_path=self.config_path, material=self.material)
         pred = predictor.ejecutar()
 
@@ -60,7 +64,7 @@ class AnalystAgent:
                 input_hash=input_hash,
                 output=str(pred.riesgo),
                 tokens=None,
-                latency_ms=None,
+                latency_ms=int((perf_counter() - started) * 1000),
                 modelo="modeling.forecast (proyecto base)",
                 estado="ok",
                 path=self.db_path,

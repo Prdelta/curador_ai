@@ -1,8 +1,8 @@
-"""Pruebas del cliente llama-server sin servidor (requests simulado)."""
+"""Pruebas del cliente Ollama sin servidor (requests simulado)."""
 
 from __future__ import annotations
 
-from app.llm.client import LlamaClient
+from app.llm.client import OllamaClient
 
 
 class _Respuesta:
@@ -21,15 +21,17 @@ def test_chat_json_envia_temperature_cero(monkeypatch):
 
     def fake_post(url, json=None, timeout=None):
         capturado.update(url=url, json=json, timeout=timeout)
-        return _Respuesta({"choices": [{"message": {"content": '{"ok": true}'}}]})
+        return _Respuesta({"message": {"content": '{"ok": true}'}})
 
     monkeypatch.setattr("app.llm.client.requests.post", fake_post)
-    cliente = LlamaClient(timeout=7)
+    cliente = OllamaClient(timeout=7)
     salida = cliente.chat_json([{"role": "user", "content": "hola"}])
 
     assert salida == '{"ok": true}'
-    assert capturado["url"].endswith("/v1/chat/completions")
-    assert capturado["json"]["temperature"] == 0.0
+    assert capturado["url"].endswith("/api/chat")
+    assert capturado["json"]["options"]["temperature"] == 0.0
+    assert capturado["json"]["format"] == "json"
+    assert capturado["json"]["think"] is False
     assert capturado["json"]["stream"] is False
     assert capturado["timeout"] == 7
 
@@ -39,9 +41,9 @@ def test_verificar_modelos(monkeypatch):
 
     def fake_get(url, timeout=None):
         capturado["url"] = url
-        return _Respuesta({"data": [{"id": "qwen"}]})
+        return _Respuesta({"models": [{"name": "qwen3.5:4b"}]})
 
     monkeypatch.setattr("app.llm.client.requests.get", fake_get)
-    cliente = LlamaClient()
-    assert cliente.verificar() == {"data": [{"id": "qwen"}]}
-    assert capturado["url"].endswith("/v1/models")
+    cliente = OllamaClient()
+    assert cliente.verificar() == {"models": [{"name": "qwen3.5:4b"}]}
+    assert capturado["url"].endswith("/api/tags")

@@ -12,8 +12,8 @@ La negativa es determinista y **no llama al LLM**: cuando no hay evidencia,
 el modelo no intervene. Así se cumple la regla del plan de no inventar fuentes,
 páginas ni cifras (Sección 1.3 y 5.1).
 
-El cliente LLM se inyecta para poder probar el agente sin llama-server; en
-producción se usa `LlamaClient` (OpenAI-compatible, temperature=0).
+El cliente LLM se inyecta para poder probar el agente sin Ollama; en
+producción se usa `OllamaClient` (API local nativa, temperature=0).
 """
 
 from __future__ import annotations
@@ -97,11 +97,11 @@ class CuratorAgent:
 
     # ------------------------------------------------------------------ LLM
     def _llm(self, mensajes: list[dict]) -> str:
-        """Llama al cliente inyectado o, por defecto, a llama-server."""
+        """Llama al cliente inyectado o, por defecto, a Ollama local."""
         if self._client is None:
-            from app.llm.client import LlamaClient
+            from app.llm.client import OllamaClient
 
-            self._client = LlamaClient()
+            self._client = OllamaClient()
         if callable(self._client) and not hasattr(self._client, "chat_json"):
             return self._client(mensajes)
         return self._client.chat_json(mensajes)
@@ -218,7 +218,7 @@ class CuratorAgent:
         for intento in range(self.max_intentos):
             try:
                 texto = self._llm(mensajes)
-            except Exception as exc:  # llama-server apagado, timeout, etc.
+            except Exception as exc:  # Ollama apagado, timeout, etc.
                 return self._negativa(
                     "el modelo no está disponible",
                     citas=citas_dict,

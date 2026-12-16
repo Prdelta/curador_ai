@@ -1,6 +1,6 @@
 """Experimento comparativo: cadena secuencial vs deliberación (Sección 6.7).
 
-Ejecutable sin llama-server mediante dobles de prueba inyectados.
+Ejecutable sin Ollama mediante dobles de prueba inyectados.
 Mide coordinación entre agentes, no correctitud documental real.
 """
 

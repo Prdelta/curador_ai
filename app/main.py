@@ -8,7 +8,11 @@ La API NO se inicia automáticamente; se arranca con `python -m app.main`.
 
 from __future__ import annotations
 
+from dataclasses import asdict
+import json
+from time import perf_counter
 from typing import Literal
+import uuid
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,9 +20,13 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.db import (
+    EVENT_AGENTE,
+    SEVERIDAD_INFO,
     listar_aprobaciones,
     leer_eventos_del_dia,
     leer_ultimo_evento,
+    registrar_ejecucion_agente,
+    registrar_evento,
     resolver_aprobacion,
 )
 
@@ -36,6 +44,8 @@ app.add_middleware(
 class ConsultaRequest(BaseModel):
     pregunta: str
     material: str = "papel"
+    trace_id: str | None = None
+    datos_sensor: dict | None = None
 
 
 class AprobacionRequest(BaseModel):
@@ -44,26 +54,92 @@ class AprobacionRequest(BaseModel):
     por: str = "usuario"
 
 
+class SimulacionRequest(BaseModel):
+    active: bool
+
+
 @app.get("/health")
 def health():
     """Comprobación rápida de que la API está viva."""
     return {"status": "ok", "service": "curador-ai"}
 
 
+@app.get("/api/curador/simulacion")
+def simulacion_estado():
+    from app.simulation import simulator_status
+    return simulator_status()
+
+
+@app.post("/api/curador/simulacion")
+def simulacion_control(body: SimulacionRequest):
+    from app.simulation import start_simulator, stop_simulator
+    return start_simulator() if body.active else stop_simulator()
+
+
+@app.on_event("shutdown")
+def detener_simulador_al_cerrar_api():
+    from app.simulation import stop_simulator
+    stop_simulator()
+
+
 @app.get("/api/curador/estado")
 def curador_estado():
-    """Riesgo actual y último evento (camino rápido determinista)."""
+    """Ejecuta el camino rápido y enlaza Sensor + Analista con una traza."""
     from app.agents.analyst import AnalystAgent
     from app.agents.sensor import SensorAgent
 
+    trace_id = str(uuid.uuid4())
+    inicio_sensor = perf_counter()
     sensor = SensorAgent().ejecutar()
-    analista = AnalystAgent().ejecutar()
+    sensor_ms = int((perf_counter() - inicio_sensor) * 1000)
+    sensor_payload = asdict(sensor)
+    try:
+        registrar_ejecucion_agente(
+            trace_id=trace_id,
+            agente="sensor",
+            input_hash=str(sensor.filas),
+            output=json.dumps(sensor_payload, ensure_ascii=False, default=str),
+            tokens=None,
+            latency_ms=sensor_ms,
+            modelo="SQLite · ventana de mediciones",
+            estado="ok" if sensor.estado == "ok" else sensor.estado,
+        )
+        registrar_evento(
+            tipo=EVENT_AGENTE,
+            severidad=SEVERIDAD_INFO,
+            agente="sensor",
+            payload=json.dumps({"estado": sensor.estado, "filas": sensor.filas,
+                                "minutos_con_datos": sensor.minutos_con_datos}, ensure_ascii=False),
+            trace_id=trace_id,
+        )
+    except FileNotFoundError:
+        pass
+
+    analista = AnalystAgent(trace_id=trace_id).ejecutar()
+    try:
+        registrar_evento(
+            tipo=EVENT_AGENTE,
+            severidad=SEVERIDAD_INFO,
+            agente="analyst",
+            payload=json.dumps({"riesgo": analista.riesgo,
+                                "motivo": analista.motivo_riesgo}, ensure_ascii=False),
+            trace_id=trace_id,
+        )
+    except FileNotFoundError:
+        pass
     return {
-        "sensor": {"estado": sensor.estado, "filas": sensor.filas},
+        "sensor": asdict(sensor),
         "riesgo": analista.riesgo,
         "motivo": analista.motivo_riesgo,
         "ultimo_evento": leer_ultimo_evento(),
+        "trace_id": trace_id,
     }
+
+
+@app.get("/api/curador/ultimo_evento")
+def curador_ultimo_evento():
+    """Último evento registrado, para el timeline del dashboard."""
+    return leer_ultimo_evento() or {}
 
 
 @app.post("/api/curador/consulta")
@@ -82,7 +158,58 @@ def curador_consulta(body: ConsultaRequest):
         )
     retriever = Retriever(store, Embedder(settings.embedding_model))
     curador = CuratorAgent(retriever, material=body.material)
-    return curador.consultar(body.pregunta).to_dict()
+    started = perf_counter()
+    resultado = curador.consultar(body.pregunta, datos_sensor=body.datos_sensor)
+    response = resultado.to_dict()
+    if resultado.ruta == "sin_servidor":
+        response["error"] = (
+            "El modelo local está desconectado; el Curador se abstuvo de responder sin evidencia."
+        )
+    trace_id = body.trace_id
+    if trace_id:
+        estado_curador = {
+            "llm": "ok", "rechazado": "rechazado", "sin_servidor": "contingencia",
+            "invalido": "invalido", "negativa": "abstencion",
+        }.get(resultado.ruta, resultado.ruta or "ok")
+        try:
+            registrar_ejecucion_agente(
+                trace_id=trace_id,
+                agente="curator",
+                input_hash=str(hash(body.pregunta)),
+                output=json.dumps({"ruta": resultado.ruta,
+                                   "summary": resultado.salida.summary,
+                                   "aprobado": resultado.aprobado}, ensure_ascii=False),
+                tokens=None,
+                latency_ms=int((perf_counter() - started) * 1000),
+                modelo=settings.ollama_model if resultado.ruta in ("llm", "rechazado", "sin_servidor", "invalido") else "RAG local",
+                estado=estado_curador,
+            )
+            registrar_evento(
+                tipo=EVENT_AGENTE, severidad=SEVERIDAD_INFO, agente="curator",
+                payload=json.dumps({"ruta": resultado.ruta, "estado": estado_curador}, ensure_ascii=False),
+                trace_id=trace_id,
+            )
+            if resultado.ruta in ("llm", "rechazado"):
+                registrar_ejecucion_agente(
+                    trace_id=trace_id,
+                    agente="auditor",
+                    input_hash=str(hash(body.pregunta)),
+                    output=json.dumps({"aprobado": resultado.aprobado,
+                                       "motivos": resultado.motivos_auditoria}, ensure_ascii=False),
+                    tokens=None,
+                    latency_ms=None,
+                    modelo="AuditorAgent · reglas deterministas",
+                    estado="ok" if resultado.aprobado else "rechazado",
+                )
+                registrar_evento(
+                    tipo=EVENT_AGENTE, severidad=SEVERIDAD_INFO, agente="auditor",
+                    payload=json.dumps({"aprobado": resultado.aprobado}, ensure_ascii=False),
+                    trace_id=trace_id,
+                )
+        except FileNotFoundError:
+            pass
+        response["trace_id"] = trace_id
+    return response
 
 
 @app.get("/api/curador/informes")
@@ -153,3 +280,9 @@ def curador_agentes():
             {"nombre": "executor", "tipo": "allowlist", "estado": "activo"},
         ]
     }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host=settings.api_host, port=settings.api_port, log_level="info")

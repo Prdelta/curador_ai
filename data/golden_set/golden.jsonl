@@ -14,9 +14,9 @@
 {"id":"G14","category":"factual","question":"¿Qué es la humedad relativa?","expected_answer":"No hay evidencia suficiente","expected_sources":[],"category":"factual"}
 {"id":"G15","category":"factual","question":"¿Cuántos documentos de conservación se ingirieron en el RAG?","expected_answer":"No hay evidencia suficiente","expected_sources":[],"category":"factual"}
 {"id":"G16","category":"factual","question":"¿Quién es el responsable del proyecto CuradorAI?","expected_answer":"Kevin","expected_sources":["CuradorAI_PLAN.md"],"category":"factual"}
-{"id":"G17","category":"factual","question":"¿Qué modelo único se usa en todo el proyecto CuradorAI?","expected_answer":"Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf","expected_sources":["CuradorAI_PLAN.md"],"category":"factual"}
-{"id":"G18","category":"factual","question":"¿Cuál es la temperatura de contexto de llama-server?","expected_answer":"0","expected_sources":["CuradorAI_PLAN.md"],"category":"factual"}
-{"id":"G19","category":"factual","question":"¿Cuál es el contexto num_ctx de llama-server?","expected_answer":"4096","expected_sources":["CuradorAI_PLAN.md"],"category":"factual"}
+{"id":"G17","category":"factual","question":"¿Qué modelo local usa CuradorAI?","expected_answer":"qwen3.5:4b","expected_sources":["README.md"],"category":"factual"}
+{"id":"G18","category":"factual","question":"¿En qué URL escucha Ollama por defecto?","expected_answer":"http://127.0.0.1:11434","expected_sources":["README.md"],"category":"factual"}
+{"id":"G19","category":"factual","question":"¿Qué contexto configura CuradorAI para Ollama?","expected_answer":"4096 tokens","expected_sources":[".env"],"category":"factual"}
 {"id":"G20","category":"factual","question":"¿Cuántos agentes tiene el sistema CuradorAI?","expected_answer":"7","expected_sources":["CuradorAI_PLAN.md"],"category":"factual"}
 {"id":"G21","category":"diagnostico","question":"HR=66 %, papel: ¿qué riesgo hay?","expected_answer":"Riesgo medio-alto: HR supera el máximo de 60 % para papel.","expected_sources":["ICOM-CC"],"category":"diagnostico"}
 {"id":"G22","category":"diagnostico","question":"T=26 °C, papel: ¿qué riesgo hay?","expected_answer":"Riesgo medio-alto: temperatura supera el máximo de 24 °C para papel.","expected_sources":["ICOM-CC"],"category":"diagnostico"}

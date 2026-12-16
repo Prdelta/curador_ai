@@ -16,6 +16,9 @@ ENV/
 .env
 .env.local
 
+# Recursos locales que no se versionan
+models/
+
 # Datos y vector store
 data/vectorstore/
 data/*.sqlite3
@@ -23,6 +26,7 @@ data/*.sqlite3-wal
 data/*.sqlite3-shm
 data/golden_set/results_*.json
 data/reports/
+data/logs/
 logs/*.log
 
 # pytest

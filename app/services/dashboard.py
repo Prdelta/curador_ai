@@ -56,9 +56,11 @@ class DashboardService:
         """Obtiene aprobaciones."""
         return self.api.get_aprobaciones(estado)
 
-    def consultar_rag(self, pregunta: str, material: str):
+    def consultar_rag(self, pregunta: str, material: str,
+                      trace_id: str | None = None,
+                      datos_sensor: dict | None = None):
         """Realiza consulta RAG."""
-        return self.api.consultar_rag(pregunta, material)
+        return self.api.consultar_rag(pregunta, material, trace_id, datos_sensor)
 
     def aprobar(self, solicitud_id: int, decision: str, por: str = "Usuario Dashboard"):
         """Aprueba/rechaza solicitud."""

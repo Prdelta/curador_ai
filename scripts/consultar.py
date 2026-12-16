@@ -1,6 +1,6 @@
 """Consulta al CuratorAgent con RAG y citas (camino lento).
 
-Sin llama-server: si la recuperación es débil, devuelve la negativa
+Sin Ollama: si la recuperación es débil, devuelve la negativa
 determinista igualmente. Si es fuerte pero el servidor está apagado, devuelve
 también la negativa indicando el error (nunca inventa una respuesta).
 

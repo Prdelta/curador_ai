@@ -244,6 +244,30 @@ def leer_ultimo_evento(path: Path | None = None) -> dict | None:
     return dict(fila) if fila else None
 
 
+def leer_ejecuciones_agente(
+    trace_id: str | None = None,
+    limite: int = 100,
+    path: Path | None = None,
+) -> list[dict]:
+    """Lee las ejecuciones reales de agentes, opcionalmente por traza."""
+    path = path or settings.base_db_path
+    if not path.exists():
+        return []
+    limite = max(1, min(int(limite), 500))
+    consulta = """SELECT id, trace_id, agent, input_hash, output, tokens,
+                         latency_ms, model, status, created_at_utc
+                  FROM agent_runs"""
+    params: tuple = ()
+    if trace_id:
+        consulta += " WHERE trace_id = ?"
+        params = (trace_id,)
+    consulta += " ORDER BY id DESC LIMIT ?"
+    params += (limite,)
+    with closing(connect(path)) as con:
+        filas = con.execute(consulta, params).fetchall()
+    return [dict(fila) for fila in filas]
+
+
 def leer_eventos_del_dia(fecha: str | None = None, path: Path | None = None) -> list[dict]:
     """Eventos de una fecha (YYYY-MM-DD UTC); por defecto, hoy."""
     from datetime import datetime, timezone

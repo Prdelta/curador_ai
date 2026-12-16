@@ -1,5 +1,301 @@
-{% extends "base.html" %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f2">
+  <meta name="description" content="Panel local de supervisión de CuradorAI para conservación preventiva">
+  <title>CuradorAI · Centro de supervisión</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-active-panel="{{ active_panel }}">
+  {% set simulation = simulation|default({'active': false, 'sent': 0, 'source': 'serial:simulado', 'interval_seconds': 2}) %}
+  {% set active_panel = panel|default('resumen', true) %}
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#inicio" aria-label="CuradorAI inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none"><path d="M24 5 40 14v19L24 42 8 33V14L24 5Z" stroke="currentColor" stroke-width="2"/><path d="M16 26c1.8-5 4.5-8 8-8s6.2 3 8 8M18 30h12M24 13v5m-9 11 3 1m15-1-3 1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </span>
+        <span><strong>Curador<span>AI</span></strong><small>CONSERVACIÓN PREVENTIVA</small></span>
+      </a>
 
-{% block content %}
-{% include 'partials/estado_main.html' %}
-{% endblock %}
+      <div class="side-label">ESPACIO DE TRABAJO</div>
+      <nav class="side-nav" aria-label="Navegación principal">
+        <a class="nav-link {% if active_panel == 'resumen' %}active{% endif %}" href="{{ url_for('index', panel='resumen') }}"><span class="nav-icon">◫</span> Resumen</a>
+        <a class="nav-link {% if active_panel == 'flujo' %}active{% endif %}" href="{{ url_for('index', panel='flujo') }}"><span class="nav-icon">⌘</span> Flujo + Asistente</a>
+        <a class="nav-link {% if active_panel == 'supervision' %}active{% endif %}" href="{{ url_for('index', panel='supervision') }}"><span class="nav-icon">◇</span> Supervisión humana {% if pending %}<span class="nav-count">{{ pending|length }}</span>{% endif %}</a>
+        <a class="nav-link {% if active_panel == 'eventos' %}active{% endif %}" href="{{ url_for('index', panel='eventos') }}"><span class="nav-icon">≋</span> Registro de eventos</a>
+        <a class="nav-link {% if active_panel == 'datos' %}active{% endif %}" href="{{ url_for('index', panel='datos') }}"><span class="nav-icon">▦</span> Datos y perfiles</a>
+      </nav>
+
+      <div class="side-spacer"></div>
+      <div class="local-card">
+        <div class="local-card-top"><span class="local-dot {% if llm.online %}is-online{% endif %}"></span><span>IA EN ESTE EQUIPO</span></div>
+        <strong id="llm-sidebar-label">{{ llm.label }}</strong>
+        <p>{% if llm.model_ready %}Ollama y el modelo local están listos.{% elif llm.online %}Ollama está activo; falta el modelo configurado.{% else %}Inicia Ollama para habilitar generación.{% endif %}</p>
+        <a href="{{ url_for('index', panel='supervision') }}">Ver supervisión <span>↗</span></a>
+      </div>
+      <div class="sidebar-foot"><span class="lock-icon">▣</span> Procesamiento local · sin nube</div>
+    </aside>
+
+    <main class="main-content" id="inicio">
+      <header class="topbar">
+        <div class="breadcrumb"><span>CuradorAI</span><b>/</b><strong>Centro de supervisión</strong></div>
+        <div class="topbar-right">
+          <span class="live-pill"><i></i> PANEL LOCAL</span>
+          <span class="top-date">{{ now.astimezone().strftime('%d %b %Y') }}</span>
+          <a class="refresh-button" href="{{ url_for('index', panel=active_panel) }}" title="Actualizar estado" aria-label="Actualizar estado">↻</a>
+        </div>
+      </header>
+
+      <div class="page-wrap">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        {% endwith %}
+
+        {% if error %}<div class="notice notice-error"><strong>No se pudo leer el sistema.</strong> {{ error }}</div>{% endif %}
+
+        <div class="dashboard-view {% if active_panel == 'resumen' %}is-active{% endif %}" data-panel="resumen">
+        <section class="welcome-row">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> OBSERVABILIDAD · CONSERVACIÓN</div>
+            <h1>Un entorno cuidado,<br><em>decisión por decisión.</em></h1>
+            <p class="welcome-copy">Supervisa sensores, evidencia documental y agentes de IA desde un solo lugar.</p>
+          </div>
+          <div class="hero-seal" aria-hidden="true">
+            <div class="seal-ring"></div><span>CA</span><small>LOCAL<br>FIRST</small>
+          </div>
+        </section>
+
+        <section class="stat-grid" aria-label="Indicadores principales">
+          <article class="stat-card stat-temperature">
+            <div class="stat-head"><span>Temperatura</span><span class="stat-icon">°</span></div>
+            <div class="stat-value"><span id="live-temperature">{% if ultima.temperature_c is not none and ultima.temperature_c is defined %}{{ '%.1f'|format(ultima.temperature_c) }}{% else %}—{% endif %}</span><small>°C</small></div>
+            <div class="stat-foot">Última lectura disponible</div>
+          </article>
+          <article class="stat-card stat-humidity">
+            <div class="stat-head"><span>Humedad relativa</span><span class="stat-icon">%</span></div>
+            <div class="stat-value"><span id="live-humidity">{% if ultima.humidity_pct is not none and ultima.humidity_pct is defined %}{{ '%.1f'|format(ultima.humidity_pct) }}{% else %}—{% endif %}</span><small>%</small></div>
+            <div class="stat-foot">Lectura del sensor DHT</div>
+          </article>
+          <article class="stat-card stat-risk">
+            <div class="stat-head"><span>Último riesgo evaluado</span><span id="live-risk-dot" class="risk-dot risk-{{ risk|lower }}"></span></div>
+            <div id="live-risk" class="stat-value risk-value risk-{{ risk|lower }}">{{ risk|capitalize }}</div>
+            <div id="live-risk-reason" class="stat-foot">{{ risk_reason or 'Evaluación del analista local' }}</div>
+          </article>
+          <article class="stat-card stat-sensor">
+            <div class="stat-head"><span>Estado del sensor</span><span class="sensor-glyph">⌁</span></div>
+            <div id="live-sensor-state" class="stat-value sensor-value state-{{ sensor.estado|default('sin_datos')|replace('_','-') }}">{{ sensor.estado|default('sin datos')|replace('_',' ')|capitalize }}</div>
+            <div id="live-sensor-rows" class="stat-foot">{{ '{:,}'.format(sensor.filas|default(0)).replace(',', '.') }} registros históricos</div>
+          </article>
+        </section>
+
+        <section class="status-strip">
+          <div id="live-status-icon" class="status-strip-icon {% if sensor.estado == 'ok' %}good{% else %}warn{% endif %}">{% if sensor.estado == 'ok' %}✓{% else %}!{% endif %}</div>
+          <div class="status-strip-copy">
+            <strong id="live-status-title">{% if sensor.estado == 'ok' %}Telemetría dentro de la ventana activa{% elif sensor.estado == 'caducado' %}La última medición está fuera de fecha{% else %}No hay telemetría disponible{% endif %}</strong>
+            <span id="live-last-received">{% if ultima.timestamp_utc %}Última recepción: {{ ultima.timestamp_utc|pretty_time }}{% else %}El estado del sensor se informa como sin datos.{% endif %}</span>
+          </div>
+          <div class="status-strip-meta"><span>FUENTE</span><strong id="live-source">{{ ultima.source|default('Sin fuente registrada') }}</strong></div>
+        </section>
+
+        <section class="section-block simulation-section" id="simulacion">
+          <article class="panel-card simulation-card">
+            <div class="section-heading compact">
+              <div><div class="eyebrow">ENTORNO DE PRUEBAS</div><h2>Pruebas sin ESP32</h2></div>
+              <span class="connection-badge {% if simulation.active %}connected{% else %}disconnected{% endif %}"><i></i>{{ 'Activo' if simulation.active else 'Detenido' }}</span>
+            </div>
+            <div class="simulation-content">
+              <div class="simulation-copy">
+                <strong>{% if simulation.active %}Script de simulación en ejecución{% else %}Entorno de prueba apagado{% endif %}</strong>
+                <p>Genera temperatura, humedad, luz y movimiento para alimentar el agente Sensor y el flujo multiagente. Las lecturas quedan identificadas como <code>serial:simulado</code> y no representan mediciones físicas.</p>
+                <small>{{ simulation.sent|default(0) }} lecturas enviadas en esta sesión · intervalo de 2 s</small>
+              </div>
+              <form method="post" action="/simulacion">
+                <input type="hidden" name="active" value="{{ 'false' if simulation.active else 'true' }}">
+                <button class="{{ 'button-secondary' if simulation.active else 'button-primary' }}" type="submit">{{ 'Apagar entorno de prueba' if simulation.active else 'Activar entorno de prueba' }} <b>{{ 'Ⅱ' if simulation.active else '▶' }}</b></button>
+              </form>
+            </div>
+          </article>
+        </section>
+        </div>
+
+        <div class="dashboard-view {% if active_panel == 'flujo' %}is-active{% endif %}" data-panel="flujo">
+        <section class="section-block" id="flujo">
+          <div class="section-heading">
+            <div><div class="eyebrow">ORQUESTACIÓN OBSERVABLE</div><h2>Flujo real + asistente RAG</h2><p>Ejecuta una consulta y sigue Sensor, Analista, Curador y Auditor en una misma traza.</p></div>
+            <span class="section-tag">7 AGENTES + SUPERVISIÓN HUMANA</span>
+          </div>
+          <div class="workflow-card">
+            <div class="trace-toolbar">
+              <div class="trace-info"><span>TRACE ID DE ESTA EJECUCIÓN</span><strong class="mono">{{ trace_id|default('Sin traza registrada') }}</strong></div>
+              <div class="trace-count"><span>EJECUCIONES REALES</span><strong>{{ run_count|default(0) }} <small>/ 7 agentes</small></strong></div>
+              <form method="post" action="{{ url_for('ejecutar_ciclo') }}"><button class="run-cycle-button" type="submit">Ejecutar Sensor + Analista <b>↻</b></button></form>
+            </div>
+            <div class="workflow-line" aria-hidden="true"></div>
+            <div class="workflow-grid">
+              {% for step in flow %}
+              <article class="flow-step">
+                <div class="flow-node node-{{ step.key }}"><span>{% if step.key == 'sensor' %}⌁{% elif step.key == 'analyst' %}⌗{% elif step.key == 'curator' %}✳{% elif step.key == 'auditor' %}✓{% elif step.key == 'planner' %}↗{% elif step.key == 'executor' %}⇢{% elif step.key == 'human' %}◎{% else %}≋{% endif %}</span></div>
+                <div class="flow-kind">{{ step.kind }}</div><h3>{{ step.name }}</h3><p>{{ step.detail }}</p>
+                <span class="flow-state {% if step.execution and step.execution.status == 'ok' %}state-good{% elif step.execution %}state-warning{% else %}state-neutral{% endif %}">{{ step.state|capitalize }}</span>
+                {% if step.execution %}<div class="flow-run-meta"><strong>{{ step.result }}</strong><span>{{ step.execution.model|default('Agente local') }} · {{ step.execution.latency_ms|default('—') }} ms</span><small>{{ step.execution.created_at_utc|pretty_time }}</small></div>{% endif %}
+              </article>
+              {% endfor %}
+            </div>
+            <div class="workflow-caption"><span class="caption-mark">↳</span> Los pasos con estado <b>Ejecutado</b> provienen de `agent_runs`; los demás son condicionales y no se marcan como ejecutados. Una consulta RAG comparte esta traza y añade Curador y Auditor cuando realmente se invocan.</div>
+          </div>
+        </section>
+        </div>
+
+        <div class="dashboard-view {% if active_panel == 'supervision' %}is-active{% endif %}" data-panel="supervision">
+        <section class="two-column section-block" id="supervision">
+          <article class="panel-card ai-card">
+            <div class="section-heading compact">
+              <div><div class="eyebrow">MODELO EN EL EQUIPO</div><h2>Supervisión de IA local</h2></div>
+              <span id="llm-status-pill" class="connection-badge {% if llm.online %}connected{% else %}disconnected{% endif %}"><i></i>{{ llm.label }}</span>
+            </div>
+            <div class="model-display">
+              <div class="model-icon">✳</div>
+              <div><span class="model-label">MODELO DE LENGUAJE</span><strong>{{ llm.model }}</strong><small>{{ llm.detail }}</small></div>
+            </div>
+            <div class="model-details">
+              <div><span>Servidor</span><strong>Ollama · API local</strong></div>
+              <div><span>Endpoint local</span><strong class="mono">{{ llm.endpoint }}</strong></div>
+              <div><span>Embeddings RAG</span><strong>{{ vector.embedding }} · CPU</strong></div>
+              <div><span>Datos enviados a nube</span><strong class="no-cloud">No</strong></div>
+            </div>
+            <div class="ai-note"><span>i</span><p>Este panel consulta el endpoint local y muestra su disponibilidad. No informa uso de VRAM si el servidor no expone esa métrica.</p></div>
+          </article>
+
+          <article class="panel-card sensor-card">
+            <div class="section-heading compact"><div><div class="eyebrow">LECTURA MÁS RECIENTE</div><h2>Condiciones ambientales</h2></div><span class="sensor-state-pill state-{{ sensor.estado|default('sin_datos')|replace('_','-') }}">{{ sensor.estado|default('sin datos')|replace('_',' ') }}</span></div>
+            <div class="reading-pair">
+              <div class="reading-tile temperature-tile"><div class="reading-label"><span>Temperatura</span><b>°C</b></div><strong>{% if ultima.temperature_c is not none and ultima.temperature_c is defined %}{{ '%.1f'|format(ultima.temperature_c) }}{% else %}—{% endif %}</strong><small>Ambiente</small></div>
+              <div class="reading-tile humidity-tile"><div class="reading-label"><span>Humedad</span><b>%</b></div><strong>{% if ultima.humidity_pct is not none and ultima.humidity_pct is defined %}{{ '%.1f'|format(ultima.humidity_pct) }}{% else %}—{% endif %}</strong><small>Relativa</small></div>
+            </div>
+            {% set window_minutes = sensor.ventana_minutos|default(60) or 60 %}
+            {% set measured_minutes = sensor.minutos_con_datos|default(0) if sensor.estado == 'ok' else 0 %}
+            {% set missing_minutes = (sensor.huecos_minutos|default([])|length) if sensor.estado == 'ok' else window_minutes %}
+            <div class="sensor-progress-head"><span>Cobertura de ventana</span><strong>{{ measured_minutes }} / {{ window_minutes }} min</strong></div>
+            {% set coverage = (100 * measured_minutes / window_minutes)|round|int %}
+            <div class="progress-track"><i style="width: {{ [coverage, 100]|min }}%"></i></div>
+            <div class="sensor-foot"><span>{{ missing_minutes }} min sin lecturas recientes</span><span>{{ ultima.timestamp_utc|default('Sin timestamp')|pretty_time }}</span></div>
+          </article>
+        </section>
+        </div>
+
+        <div class="dashboard-view {% if active_panel == 'flujo' %}is-active{% endif %}" data-panel="flujo">
+        <section class="section-block" id="asistente">
+              <div class="section-heading"><div><div class="eyebrow">EVIDENCIA DOCUMENTAL · MISMA TRAZA</div><h2>Asistente de conservación</h2><p>La consulta ejecuta el flujo con Sensor y Analista, y añade Curador y Auditor según la respuesta.</p></div><span class="section-tag">{{ vector.chunks }} CHUNKS · {{ vector.documents }} PDF</span></div>
+          <div class="assistant-layout">
+            <form class="query-card" method="post" action="{{ url_for('consulta') }}" id="query-form">
+              <label for="pregunta">¿Qué necesitas investigar?</label>
+              <textarea name="pregunta" id="pregunta" rows="3" placeholder="Ej. ¿Qué rango de humedad se recomienda para papel?" required>{{ query_text|default('') }}</textarea>
+              <div class="query-controls"><label class="material-select" for="material">Material de conservación
+                <select name="material" id="material"><option value="papel" {% if selected_material|default('papel') == 'papel' %}selected{% endif %}>Papel</option><option value="madera" {% if selected_material == 'madera' %}selected{% endif %}>Madera</option><option value="metal" {% if selected_material == 'metal' %}selected{% endif %}>Metal</option><option value="textil" {% if selected_material == 'textil' %}selected{% endif %}>Textil</option><option value="fotografia" {% if selected_material == 'fotografia' %}selected{% endif %}>Fotografía</option><option value="pergamino" {% if selected_material == 'pergamino' %}selected{% endif %}>Pergamino</option><option value="cuero" {% if selected_material == 'cuero' %}selected{% endif %}>Cuero</option></select>
+              </label><button class="button-primary" type="submit"><span>Ejecutar flujo y consultar evidencia</span><b>↗</b></button></div>
+              <div class="query-hint"><span>⌁</span> El Curador recupera evidencia; si genera una respuesta, el Auditor revisa sus citas.</div>
+            </form>
+            <div class="assistant-aside"><div class="aside-symbol">✳</div><strong>RAG con fuentes visibles</strong><p>El asistente recupera pasajes de los documentos locales y muestra fuente, página y cita textual cuando encuentra evidencia suficiente.</p><div class="doc-count"><b>{{ vector.documents }}</b><span>documentos<br>disponibles</span></div></div>
+          </div>
+
+          {% if query_result %}
+          {% set answer = query_result.get('salida', {}) %}
+          <article class="answer-card">
+            <div class="answer-top"><div><span class="answer-kicker">RESULTADO DE CONSULTA</span><h3>{{ query_text }}</h3></div><span class="connection-badge {% if query_result.get('aprobado') %}connected{% else %}disconnected{% endif %}">{{ query_result.get('ruta','respuesta')|replace('_',' ')|capitalize }}</span></div>
+            <div class="answer-summary"><span class="risk-chip risk-{{ answer.get('risk_level','medio') }}">Riesgo {{ answer.get('risk_level','medio') }}</span><p>{{ answer.get('summary','No se obtuvo resumen.') }}</p></div>
+            {% if answer.get('evidence') %}<div class="evidence-list"><h4>Evidencia citada</h4>{% for citation in answer.get('evidence',[]) %}<blockquote><p>“{{ citation.quote }}”</p><footer>{{ citation.source }} · página {{ citation.page }}</footer></blockquote>{% endfor %}</div>{% else %}<div class="notice notice-warn">No se encontró evidencia documental suficiente. La respuesta se abstiene de afirmar recomendaciones sin respaldo.</div>{% endif %}
+            {% if answer.get('recommendations') %}<div class="recommendations"><h4>Recomendaciones</h4>{% for rec in answer.get('recommendations',[]) %}<div class="recommendation-row"><span>{{ rec.priority|capitalize }} prioridad</span><strong>{{ rec.action }}</strong><small>{{ rec.deadline }}{% if rec.requires_human %} · requiere aprobación humana{% endif %}</small></div>{% endfor %}</div>{% endif %}
+            {% set auditor_ejecutado = query_result.get('ruta') in ['llm', 'rechazado'] %}
+            <div class="audit-foot"><span>Auditor: {% if auditor_ejecutado %}ejecutado · {{ 'aprobó' if query_result.get('aprobado') else 'rechazó' }} la salida{% else %}no ejecutado · esta ruta no lo requiere{% endif %}</span><span>Confianza informada: {{ '%.0f'|format((answer.get('confidence',0)|float)*100) }}%</span>{% if query_result.get('error') %}<span>{{ query_result.get('error') }}</span>{% endif %}</div>
+          </article>
+          {% endif %}
+        </section>
+        </div>
+
+        <div class="dashboard-view {% if active_panel == 'supervision' %}is-active{% endif %}" data-panel="supervision">
+        <section class="two-column section-block" id="aprobaciones">
+          <article class="panel-card approvals-card">
+            <div class="section-heading compact"><div><div class="eyebrow">HUMAN IN THE LOOP</div><h2>Supervisión humana</h2></div><span class="count-badge">{{ pending|length }} pendientes</span></div>
+            {% if pending %}<div class="approval-list">{% for item in pending %}<div class="approval-item"><div class="approval-icon">◎</div><div class="approval-info"><strong>{{ item.action }}</strong><span>Solicitud #{{ item.id }} · {{ item.timestamp_utc|default('')|pretty_time }}</span></div><div class="approval-actions"><form method="post" action="{{ url_for('aprobar', solicitud_id=item.id, decision='aprobado') }}"><button class="approve-btn" type="submit">Aprobar</button></form><form method="post" action="{{ url_for('aprobar', solicitud_id=item.id, decision='rechazado') }}"><button class="reject-btn" type="submit" aria-label="Rechazar solicitud {{ item.id }}">×</button></form></div></div>{% endfor %}</div>{% else %}<div class="empty-state"><span>✓</span><strong>Sin acciones pendientes</strong><p>Las acciones sensibles esperan aprobación antes de ejecutarse.</p></div>{% endif %}
+          </article>
+          <article class="panel-card audit-card">
+            <div class="section-heading compact"><div><div class="eyebrow">TRAZABILIDAD</div><h2>Actividad reciente</h2></div><a class="text-link" href="{{ url_for('index', panel='eventos', _anchor='eventos') }}">Ver registro ↗</a></div>
+            {% if events %}<div class="activity-list">{% for event in events[:5] %}<div class="activity-item"><span class="activity-dot severity-{{ event.severity|default('info') }}"></span><div><strong>{{ event.agent|default('Sistema')|capitalize }} · {{ event.type|default('evento')|replace('_',' ') }}</strong><small>{{ event.timestamp_utc|default('')|pretty_time }}</small></div><span class="activity-severity">{{ event.severity|default('info') }}</span></div>{% endfor %}</div>{% else %}<div class="empty-state compact-empty"><span>≋</span><strong>Sin eventos registrados hoy</strong><p>La actividad de los agentes aparecerá aquí.</p></div>{% endif %}
+          </article>
+        </section>
+        </div>
+
+        <div class="dashboard-view {% if active_panel == 'eventos' %}is-active{% endif %}" data-panel="eventos">
+        <section class="section-block" id="eventos">
+          <div class="section-heading"><div><div class="eyebrow">BITÁCORA LOCAL</div><h2>Registro de eventos</h2><p>Eventos del día UTC almacenados en SQLite.</p></div><span class="section-tag">{{ events|length }} EVENTOS</span></div>
+          <div class="table-card"><div class="table-scroll"><table><thead><tr><th>Agente</th><th>Evento</th><th>Severidad</th><th>Hora UTC</th><th>Trace</th></tr></thead><tbody>{% for event in events[:12] %}<tr><td><span class="table-agent">{{ event.agent|default('Sistema')|capitalize }}</span></td><td>{{ event.type|default('evento')|replace('_',' ') }}</td><td><span class="severity-label severity-text-{{ event.severity|default('info') }}">{{ event.severity|default('info') }}</span></td><td>{{ event.timestamp_utc|default('Sin registro') }}</td><td class="mono trace-cell">{{ event.trace_id|default('—')|truncate(18, True, '…') }}</td></tr>{% else %}<tr><td colspan="5" class="table-empty">No hay eventos para la fecha actual.</td></tr>{% endfor %}</tbody></table></div></div>
+        </section>
+        </div>
+
+        <div class="dashboard-view {% if active_panel == 'datos' %}is-active{% endif %}" data-panel="datos">
+        <section class="section-block" id="datos">
+          <div class="section-heading"><div><div class="eyebrow">BASE Y CONOCIMIENTO</div><h2>Datos de trabajo</h2><p>Resumen de las fuentes configuradas para este entorno local.</p></div></div>
+          <div class="data-grid">
+            <article class="data-card"><span class="data-icon">▦</span><div><span>MEDICIONES</span><strong>{{ '{:,}'.format(summary.get('filas',0)|int).replace(',', '.') }}</strong><small>{{ data_period.first|default('—')|pretty_time }} → {{ data_period.last|default('—')|pretty_time }}</small></div></article>
+            <article class="data-card"><span class="data-icon purple">▤</span><div><span>DOCUMENTOS RAG</span><strong>{{ vector.documents }} <small>PDF</small></strong><small>{{ vector.chunks }} fragmentos indexados</small></div></article>
+            <article class="data-card"><span class="data-icon amber">⌘</span><div><span>PERFILES DE MATERIAL</span><strong>{{ profiles|length }}</strong><small>Rangos de conservación configurados</small></div></article>
+          </div>
+          {% if profiles %}<div class="profile-row">{% for profile in profiles %}<div class="profile-chip"><strong>{{ profile.nombre }}</strong><span>{{ profile.temp_min }}–{{ profile.temp_max }} °C</span><span>{{ profile.hr_min }}–{{ profile.hr_max }} % HR</span></div>{% endfor %}</div>{% endif %}
+          <div class="data-note"><span>!</span><p><strong>Procedencia de la última lectura.</strong> <span id="live-provenance-detail">{% if ultima.source == 'serial:simulado' %}La fuente registrada es serial:simulado: corresponde a telemetría de prueba, no a una medición física.{% elif ultima.source %}SQLite la identifica como {{ ultima.source }}. Esta etiqueta informa el origen registrado y no confirma por sí sola que el ESP32 siga conectado.{% else %}No hay una lectura reciente con fuente identificable en la base.{% endif %}</span></p></div>
+        </section>
+        </div>
+
+        <footer class="page-footer"><div class="footer-brand"><span class="footer-mark">CA</span><strong>CuradorAI</strong><span>Centro de supervisión local</span></div><div>API <b class="footer-dot {% if api_online %}online{% endif %}"></b> {{ 'conectada' if api_online else 'sin respuesta' }} <span class="footer-divider">·</span> Actualizado {{ now.astimezone().strftime('%H:%M:%S') }}</div></footer>
+      </div>
+    </main>
+  </div>
+  <div class="loading-overlay" id="loading-overlay" aria-live="polite"><div class="loading-orbit"></div><strong>Consultando fuentes locales…</strong><span>El análisis puede tardar unos segundos.</span></div>
+  <script>
+    const panelViews = [...document.querySelectorAll('.dashboard-view')];
+    const requestedPanel = document.body.dataset.activePanel || new URLSearchParams(window.location.search).get('panel') || 'resumen';
+    const visiblePanel = panelViews.some(view => view.dataset.panel === requestedPanel) ? requestedPanel : 'resumen';
+    panelViews.forEach(view => view.classList.toggle('is-active', view.dataset.panel === visiblePanel));
+    document.querySelectorAll('.side-nav .nav-link').forEach(link => {
+      const linkUrl = new URL(link.href);
+      link.classList.toggle('active', linkUrl.searchParams.get('panel') === visiblePanel);
+    });
+    document.getElementById('query-form')?.addEventListener('submit', () => document.getElementById('loading-overlay').classList.add('visible'));
+    const setText = (id, value) => { const el = document.getElementById(id); if (el && value !== undefined && value !== null) el.textContent = value; };
+    const refreshLive = () => fetch('{{ url_for("api_live") }}').then(r => r.ok ? r.json() : null).then(data => {
+      if (!data) return;
+      const sensor = data.sensor || {}, latest = data.ultima || {}, llm = data.llm || {};
+      setText('live-temperature', latest.temperature_c == null ? '—' : Number(latest.temperature_c).toFixed(1));
+      setText('live-humidity', latest.humidity_pct == null ? '—' : Number(latest.humidity_pct).toFixed(1));
+      const risk = data.risk || 'desconocido';
+      const riskEl = document.getElementById('live-risk'), riskDot = document.getElementById('live-risk-dot');
+      if (riskEl) { riskEl.textContent = risk.charAt(0).toUpperCase() + risk.slice(1); riskEl.className = `stat-value risk-value risk-${risk.toLowerCase()}`; }
+      if (riskDot) riskDot.className = `risk-dot risk-${risk.toLowerCase()}`;
+      setText('live-risk-reason', data.risk_reason || 'Sin evaluación registrada');
+      const state = sensor.estado || 'sin_datos';
+      const stateEl = document.getElementById('live-sensor-state');
+      if (stateEl) { stateEl.textContent = state.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase()); stateEl.className = `stat-value sensor-value state-${state.replaceAll('_','-')}`; }
+      setText('live-sensor-rows', `${Number(sensor.filas || 0).toLocaleString('es-PE')} registros históricos`);
+      const statusIcon = document.getElementById('live-status-icon');
+      if (statusIcon) { statusIcon.textContent = state === 'ok' ? '✓' : '!'; statusIcon.className = `status-strip-icon ${state === 'ok' ? 'good' : 'warn'}`; }
+      setText('live-status-title', state === 'ok' ? 'Telemetría dentro de la ventana activa' : state === 'caducado' ? 'La última medición está fuera de fecha' : 'No hay telemetría disponible');
+      const when = latest.timestamp_utc ? new Date(latest.timestamp_utc).toLocaleString('es-PE') : 'El estado del sensor se informa como sin datos.';
+      setText('live-last-received', latest.timestamp_utc ? `Última recepción: ${when}` : when);
+      setText('live-source', latest.source || 'Sin fuente registrada');
+      setText('live-provenance-detail', latest.source === 'serial:simulado' ? 'La fuente registrada es serial:simulado: corresponde a telemetría de prueba, no a una medición física.' : latest.source ? `SQLite la identifica como ${latest.source}. Esta etiqueta informa el origen registrado y no confirma por sí sola que el ESP32 siga conectado.` : 'No hay una lectura reciente con fuente identificable en la base.');
+      const pill = document.getElementById('llm-status-pill'), side = document.getElementById('llm-sidebar-label');
+      if (pill) { pill.classList.toggle('connected', !!llm.online); pill.classList.toggle('disconnected', !llm.online); pill.innerHTML = `<i></i>${llm.label || 'Desconectado'}`; }
+      if (side) side.textContent = llm.label || 'Desconectado';
+      const apiDot = document.querySelector('.footer-dot');
+      if (apiDot) apiDot.classList.toggle('online', !!data.api_online);
+      const footer = document.querySelector('.page-footer > div:last-child');
+      if (footer) footer.innerHTML = `API <b class="footer-dot ${data.api_online ? 'online' : ''}"></b> ${data.api_online ? 'conectada' : 'sin respuesta'} <span class="footer-divider">·</span> Actualizado ${new Date(data.updated).toLocaleTimeString('es-PE')}`;
+      document.documentElement.dataset.llmOnline = llm.online ? 'true' : 'false';
+    }).catch(() => {});
+    refreshLive();
+    setInterval(refreshLive, 10000);
+  </script>
+</body>
+</html>

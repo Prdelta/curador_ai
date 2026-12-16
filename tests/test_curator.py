@@ -1,4 +1,4 @@
-"""Pruebas del CuratorAgent (sin llama-server: cliente LLM inyectado)."""
+"""Pruebas del CuratorAgent (sin Ollama: cliente LLM inyectado)."""
 
 from __future__ import annotations
 

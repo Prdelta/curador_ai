@@ -1,22 +1,23 @@
 # CuradorAI — SMA de conservación preventiva con IA local
 
-Sistema multiagente que lee datos reales del ESP32, detecta y predice riesgos
+Sistema multiagente preparado para leer telemetría ESP32, detectar y predecir riesgos
 de conservación, explica el riesgo con citas de documentos reales (RAG), recomienda
 acciones priorizadas, audita sus propias afirmaciones y genera informes y alertas.
 
-Todo se ejecuta en la laptop local. Sin nube, sin APIs pagas, sin simulaciones.
+El procesamiento y el modelo se ejecutan localmente. La base actual contiene
+datos históricos simulados de Puno; no representa lecturas en vivo del ESP32.
 
 ## Contexto
 
 Reutiliza el proyecto base `conservacion_esp32` (ESP32 + DHT22 + luz + PIR →
-colector → SQLite WAL → API local → panel React).
+colector → SQLite WAL → API local → panel Flask de CuradorAI).
 
 | Campo | Valor |
 |---|---|
 | Curso | Tecnologías Emergentes |
 | Hardware | ROG Strix · i7 13.ª gen · RTX 4050 (6 GB) · 32 GB RAM |
-| Modelo único | `Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf` con llama.cpp |
-| LLM | `llama-server` OpenAI-compatible en `http://127.0.0.1:8080/v1` (cliente con `requests`) |
+| Modelo local | `qwen3.5:4b` con Ollama, definido en `.env` |
+| LLM | API nativa de Ollama en `http://127.0.0.1:11434` |
 | Embeddings | `intfloat/multilingual-e5-small` (CPU) |
 | Vector store | Numpy persistente (`embeddings.npy` + `chunks.json`) — Chroma bloqueado por gRPC en Windows |
 | API | FastAPI |
@@ -32,7 +33,7 @@ curador_ai/
 │   ├── api/                 # chat, informes, agentes, aprobaciones
 │   ├── agents/              # sensor, analyst, curator, planner, executor, auditor, reporter
 │   ├── rag/                 # ingest, embeddings, retriever, citations
-│   ├── llm/                 # cliente llama.cpp, prompts, schemas (Pydantic)
+│   ├── llm/                 # cliente Ollama, prompts, schemas (Pydantic)
 │   ├── tools/               # sensor, reportes, notificación, registro
 │   ├── orchestrator/        # grafo y estado
 │   └── observability/       # logs y métricas
@@ -43,7 +44,7 @@ curador_ai/
 │   └── golden_set/          # 50 preguntas + respuestas expertas
 ├── scripts/                 # ingesta, ciclo, informe, evaluación
 ├── tests/                   # pytest + Pydantic
-├── web/                     # sección «Asistente» del panel
+├── dashboard/               # panel Flask, plantillas y estilos locales
 ├── .env.example
 ├── requirements.txt
 └── README.md
@@ -52,7 +53,7 @@ curador_ai/
 ## Requisitos
 
 - Python 3.11+ (64 bits)
-- `llama-server` de llama.cpp con `Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf`
+- Ollama instalado y el modelo `qwen3.5:4b` descargado localmente
 - ESP32 enviando telemetría por USB (proyecto base `conservacion_esp32`)
 
 ## Estado de implementación
@@ -71,18 +72,17 @@ curador_ai/
 | `scripts/ingest.py`, `scripts/ciclo.py`, `scripts/evaluate.py`, `scripts/inicializar_db.py` | ✅ Hecho |
 | Tests (51) | ✅ Pasando |
 | `CuratorAgent` (RAG, negativa determinista, auditoría con reintento) | ✅ Hecho |
-| Cliente llama-server con `requests` (sin DLL `jiter`) | ✅ Hecho |
+| Cliente Ollama con API local nativa | ✅ Hecho |
 | `scripts/consultar.py` y `evaluate --modo completo` | ✅ Hecho |
 | `PlannerAgent` + `ExecutorAgent` con allowlist y aprobación humana | ✅ Hecho |
 | `scripts/plan_accion.py`, `scripts/aprobar.py`, `scripts/informe_diario.py` | ✅ Hecho |
 | Endpoints `/api/curador/*` conectados a agentes/base | ✅ Hecho (API no iniciada) |
-| Ingesta de los 15–30 PDFs reales | ⏳ Falta que se coloquen los documentos |
+| Ingesta documental | ✅ 5 PDFs presentes en `data/documents/` y vector store generado |
 | Planner / Executor / aprobaciones / Telegram (tool) | ✅ Hecho |
-| Sección «Asistente» en el panel web | ⏳ Pendiente |
+| Dashboard Flask | ✅ Flujo de agentes, IA local, RAG, aprobaciones y eventos |
 
-> La base de datos del proyecto base aún no existe (la crea el colector de
-> `conservacion_esp32`). Mientras tanto, los agentes funcionan en modo
-> `sin_datos` y no registran eventos.
+> La base SQLite está incluida. Como sus mediciones llegan hasta el 9 de diciembre
+> de 2026, el sensor aparece como caducado hasta conectar telemetría reciente.
 
 ## Instalación
 
@@ -96,23 +96,48 @@ pip install -r requirements.txt
 
 # 3. Variables de entorno
 copy .env.example .env
-# edita .env si es necesario
+# Instala Ollama y descarga el modelo configurado
+ollama pull qwen3.5:4b
 
-# 4. Ejecutar (usar -m para que se resuelva el paquete app)
-python -m app.main
+# 4. Desde la raíz del proyecto, iniciar todo
+..\start_dashboard.bat
 ```
 
-## llama-server (Semana 0)
+Para levantar solo la API desde `curador_ai`, usa `python -m app.main`.
+
+## Dashboard Flask para la presentación
+
+El panel recomendado es la aplicación Flask local, con resumen ambiental,
+flujo de agentes, supervisión de Ollama, consultas RAG, aprobaciones
+humanas y trazabilidad. Su interfaz usa CSS local y funciona sin CDNs.
+
+Al iniciar el panel desde `start_dashboard.bat`, se comprueba el modelo exacto
+de `.env` y luego se inician API FastAPI y Flask. Si Ollama está instalado pero
+no activo, el lanzador intenta iniciar `ollama serve`. Si falta Ollama o el tag
+configurado, el arranque se detiene con instrucciones claras. Los logs se
+guardan en `data/logs/`.
+
+Los servicios que ya estén activos se reutilizan. Al cerrar el panel o pulsar
+Ctrl+C en la ventana del lanzador, se detienen los procesos iniciados por ese
+lanzador. Los procesos que ya estaban activos quedan intactos.
 
 ```powershell
-llama-server `
-  -m "C:\modelos\Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf" `
-  -c 4096 -ngl 99 -t 8 -fa -np 1 --jinja `
-  --host 127.0.0.1 --port 8080
-
-# Comprobar
-curl http://127.0.0.1:8080/v1/models
+# Desde la raíz del proyecto
+.\start_dashboard.bat
 ```
+
+El panel abre `http://127.0.0.1:8501`; la API queda disponible en
+`http://127.0.0.1:8700`. Ollama usa `OLLAMA_BASE_URL` (por defecto
+`http://127.0.0.1:11434`).
+El indicador de IA se actualiza cada diez segundos.
+
+
+## Configuración de Ollama
+
+`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TEMPERATURE` y `OLLAMA_NUM_CTX` se
+definen en `.env`. El lanzador y la aplicación leen los mismos valores. El tag
+por defecto es `qwen3.5:4b`; descárgalo una vez con `ollama pull qwen3.5:4b`.
+La comprobación del panel exige coincidencia exacta del tag configurado.
 
 ## Comandos
 
@@ -134,7 +159,7 @@ curl http://127.0.0.1:8080/v1/models
 
 # Evaluación del set dorado
 .\.venv\Scripts\python.exe scripts/evaluate.py --modo estructura
-.\.venv\Scripts\python.exe scripts/evaluate.py --modo completo   # requiere store + llama-server
+.\.venv\Scripts\python.exe scripts/evaluate.py --modo completo   # requiere store + Ollama + modelo configurado
 
 # Plan de acción con aprobación humana (HITL)
 .\.venv\Scripts\python.exe scripts/plan_accion.py --material papel
