@@ -296,6 +296,17 @@ def controlar_simulacion():
     return redirect(url_for("index", panel="resumen", _anchor="simulacion"))
 
 
+@app.route("/demo-riesgo", methods=["POST"])
+def inyectar_riesgo_demo():
+    """Inyecta 15s de riesgo real para la demo (arranca simulador si hace falta)."""
+    result = dashboard_service.api.demo_riesgo(15)
+    if result.get("error"):
+        flash(f"No se pudo inyectar riesgo: {result['error']}", "error")
+    else:
+        flash("Riesgo inyectado (15 s). El ciclo automático lo procesará.", "success")
+    return redirect(url_for("index", panel="resumen", _anchor="simulacion"))
+
+
 @app.route("/aprobar/<int:solicitud_id>/<decision>", methods=["POST"])
 def aprobar(solicitud_id: int, decision: str):
     if decision not in ("aprobado", "rechazado"):

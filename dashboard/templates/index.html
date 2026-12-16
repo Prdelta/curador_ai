@@ -116,6 +116,9 @@
                 <input type="hidden" name="active" value="{{ 'false' if simulation.active else 'true' }}">
                 <button class="{{ 'button-secondary' if simulation.active else 'button-primary' }}" type="submit">{{ 'Apagar entorno de prueba' if simulation.active else 'Activar entorno de prueba' }} <b>{{ 'Ⅱ' if simulation.active else '▶' }}</b></button>
               </form>
+              <form method="post" action="/demo-riesgo" style="margin-top: 0.5rem;">
+                <button class="button-primary" type="submit">Inyectar riesgo (15 s) <b>⚡</b></button>
+              </form>
             </div>
           </article>
         </section>

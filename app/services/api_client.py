@@ -150,6 +150,23 @@ class CuradorApiClient:
     def simulacion_control(self, active: bool) -> dict:
         return self._post("/api/curador/simulacion", {"active": active})
 
+    def demo_riesgo(self, segundos: int = 15) -> dict:
+        """Inyecta riesgo durante N segundos."""
+        return self._post("/api/curador/demo/riesgo", {"segundos": segundos})
+
+    def demo_riesgo_estado(self) -> dict:
+        """Estado de la ventana de riesgo."""
+        return self._get("/api/curador/demo/riesgo")
+
+    def ciclo_estado(self) -> dict:
+        """Estado del scheduler del ciclo."""
+        return self._get("/api/curador/ciclo")
+
+    def get_deliberacion(self, trace_id: str | None = None) -> dict:
+        """Obtiene la deliberación por trace_id."""
+        params = {"trace_id": trace_id} if trace_id else None
+        return self._get("/api/curador/deliberacion", params=params)
+
     def aprobar(self, solicitud_id: int, decision: str, por: str = "Usuario Dashboard") -> dict:
         """Aprueba o rechaza una solicitud."""
         if decision not in ("aprobado", "rechazado"):
