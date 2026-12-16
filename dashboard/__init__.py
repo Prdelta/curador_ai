@@ -1,0 +1,1 @@
+"""Dashboard Flask para CuradorAI."""
