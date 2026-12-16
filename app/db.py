@@ -11,6 +11,7 @@ Reutiliza la misma SQLite WAL (`data/mediciones.sqlite3`) sin modificar la tabla
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import uuid
 from contextlib import closing
@@ -66,6 +67,28 @@ CREATE TABLE IF NOT EXISTS approvals (
     timestamp_utc TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_approvals_status ON approvals(status);
+
+CREATE TABLE IF NOT EXISTS deliberaciones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trace_id TEXT NOT NULL,
+    ronda INTEGER NOT NULL,
+    agente TEXT NOT NULL,
+    posicion TEXT,
+    veredicto TEXT,
+    timestamp_utc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_deliberaciones_trace ON deliberaciones(trace_id);
+
+CREATE TABLE IF NOT EXISTS ciclos (
+    trace_id TEXT PRIMARY KEY,
+    material TEXT NOT NULL,
+    riesgo TEXT NOT NULL,
+    motivo TEXT,
+    salida_json TEXT,
+    estado TEXT NOT NULL,
+    created_at_utc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ciclos_estado ON ciclos(estado);
 """
 
 EVENT_SISTEMA = "sistema"
@@ -321,3 +344,125 @@ def resumen_base(path: Path | None = None) -> dict:
         "primera": fila[2],
         "dht_invalido": fila[3],
     }
+
+
+def registrar_deliberacion(
+    trace_id: str,
+    ronda: int,
+    agente: str,
+    posicion: dict | None,
+    veredicto: str | None,
+    path: Path | None = None,
+) -> None:
+    """Registra una ronda de deliberación de un trace."""
+    path = path or settings.base_db_path
+    with closing(connect(path)) as con, con:
+        con.execute(
+            """INSERT INTO deliberaciones
+               (trace_id, ronda, agente, posicion, veredicto, timestamp_utc)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                trace_id,
+                ronda,
+                agente,
+                json.dumps(posicion, ensure_ascii=False) if posicion is not None else None,
+                veredicto,
+                utc_now(),
+            ),
+        )
+
+
+def leer_deliberaciones(
+    trace_id: str | None = None, path: Path | None = None
+) -> list[dict]:
+    """Lee rondas de deliberación, opcionalmente filtradas por trace_id."""
+    path = path or settings.base_db_path
+    if not path.exists():
+        return []
+    consulta = """SELECT trace_id, ronda, agente, posicion, veredicto, timestamp_utc
+                  FROM deliberaciones"""
+    params: tuple = ()
+    if trace_id:
+        consulta += " WHERE trace_id = ?"
+        params = (trace_id,)
+    consulta += " ORDER BY id"
+    with closing(connect(path)) as con:
+        filas = con.execute(consulta, params).fetchall()
+    resultados = []
+    for fila in filas:
+        dato = dict(fila)
+        dato["posicion"] = (
+            json.loads(dato["posicion"]) if dato["posicion"] is not None else None
+        )
+        resultados.append(dato)
+    return resultados
+
+
+def leer_ultima_deliberacion(path: Path | None = None) -> dict | None:
+    """Devuelve la última deliberación agrupada por trace_id."""
+    path = path or settings.base_db_path
+    if not path.exists():
+        return None
+    with closing(connect(path)) as con:
+        fila = con.execute(
+            "SELECT trace_id FROM deliberaciones ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    if not fila:
+        return None
+    trace_id = fila["trace_id"]
+    rondas = leer_deliberaciones(trace_id=trace_id, path=path)
+    return {
+        "trace_id": trace_id,
+        "rondas": [
+            {
+                "agente": ronda["agente"],
+                "posicion": ronda["posicion"],
+                "veredicto": ronda["veredicto"],
+            }
+            for ronda in rondas
+        ],
+        "veredicto": rondas[-1]["veredicto"] if rondas else None,
+    }
+
+
+def registrar_ciclo(
+    trace_id: str,
+    material: str,
+    riesgo: str,
+    motivo: str,
+    salida_json: str,
+    estado: str = "pendiente",
+    path: Path | None = None,
+) -> None:
+    """Persiste el contexto de un ciclo para poder reanudar sus aprobaciones."""
+    path = path or settings.base_db_path
+    with closing(connect(path)) as con, con:
+        con.execute(
+            """INSERT OR REPLACE INTO ciclos
+               (trace_id, material, riesgo, motivo, salida_json, estado, created_at_utc)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (trace_id, material, riesgo, motivo, salida_json, estado, utc_now()),
+        )
+
+
+def leer_ciclos_pendientes(path: Path | None = None) -> list[dict]:
+    """Ciclos con aprobaciones todavía pendientes."""
+    path = path or settings.base_db_path
+    if not path.exists():
+        return []
+    with closing(connect(path)) as con:
+        filas = con.execute(
+            "SELECT * FROM ciclos WHERE estado = 'pendiente' ORDER BY created_at_utc"
+        ).fetchall()
+    return [dict(fila) for fila in filas]
+
+
+def marcar_ciclo(
+    trace_id: str, estado: str, path: Path | None = None
+) -> None:
+    """Actualiza el estado de un ciclo persistido."""
+    path = path or settings.base_db_path
+    with closing(connect(path)) as con, con:
+        con.execute(
+            "UPDATE ciclos SET estado = ? WHERE trace_id = ?", (estado, trace_id)
+        )
