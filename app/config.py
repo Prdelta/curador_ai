@@ -52,6 +52,14 @@ class Settings(BaseSettings):
     chunk_overlap_tokens: int = Field(100)
     top_k: int = Field(5)
 
+    # --- Ciclo automático y demo ---
+    ciclo_intervalo_segundos: int = Field(10)
+    ciclo_habilitado: bool = Field(True)
+    demo_riesgo_segundos: int = Field(15)
+    demo_riesgo_temperatura_c: float = Field(40.0)
+    ciclo_llm_timeout_segundos: float = Field(20.0)
+    ciclo_llm_max_llamadas: int = Field(2)
+
     # --- Perfiles de material ---
     material_profiles: dict = Field(
         {
