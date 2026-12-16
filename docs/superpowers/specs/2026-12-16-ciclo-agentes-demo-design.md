@@ -50,9 +50,10 @@ scheduler ni configuración de intervalos, y la capa de deliberación está rota
   no puede llamarlo directamente; se coordina por un archivo de control y el
   botón se asegura de que el proceso esté activo.
 - `Predictor` calcula riesgo sobre la predicción a 30 min construida con
-  promedios por minuto: 15 s a 28 °C diluidos entre ~30 muestras/minuto no
-  alcanzan a superar 24 °C. Por eso la inyección usa 60 °C a 0,5 s durante la
-  ventana.
+  promedios por minuto. Con el régimen elegido (40 °C cada 2 s durante 15 s)
+  entran ~8 muestras altas en el minuto y el promedio queda alrededor de
+  26 °C, por encima del límite de 24 °C del perfil de papel. Se mantiene el
+  intervalo de 2 s del simulador; no se altera su cadencia.
 - Firmas ya exigidas por los tests (no negociables):
   - `registrar_deliberacion(trace_id, ronda, agente, posicion, veredicto, path=None)`
   - `leer_deliberaciones(trace_id=None, path=None) -> list[dict]`
@@ -89,8 +90,7 @@ sin intervención y aprovecha la observabilidad existente.
 - `ciclo_intervalo_segundos: int = 10`
 - `ciclo_habilitado: bool = True`
 - `demo_riesgo_segundos: int = 15`
-- `demo_riesgo_temperatura_c: float = 60.0`
-- `demo_riesgo_intervalo_segundos: float = 0.5`
+- `demo_riesgo_temperatura_c: float = 40.0`
 - `ciclo_llm_timeout_segundos: float = 20.0`
 - `ciclo_llm_max_llamadas: int = 2`
 
@@ -128,11 +128,10 @@ sin intervención y aprovecha la observabilidad existente.
 
 - Archivo de control: `data/logs/demo_riesgo.json` con `{"until": <iso UTC>}`.
 - El worker lo lee en cada tick. Mientras `now < until` inserta
-  `temperature_c = demo_riesgo_temperatura_c` cada
-  `demo_riesgo_intervalo_segundos`, con `source = 'serial:simulado'`; fuera de
-  la ventana vuelve a la senoide de 2 s.
-- Con 60 °C a 0,5 s, el promedio del minuto supera 24 °C y `Predictor` devuelve
-  riesgo alto sin tocar Analista ni usar flags.
+  `temperature_c = demo_riesgo_temperatura_c` (40 °C) cada 2 s, con
+  `source = 'serial:simulado'`; fuera de la ventana vuelve a la senoide.
+- Con 40 °C cada 2 s durante 15 s, el promedio del minuto ronda los 26 °C y
+  `Predictor` devuelve riesgo alto sin tocar Analista ni usar flags.
 
 ### 4. Endpoints (`app/main.py`)
 
@@ -173,10 +172,11 @@ sin intervención y aprovecha la observabilidad existente.
   inyecta 15 s.
 - Los tests existentes de deliberación DB/API deben pasar sin cambios.
 
-## Decisiones tomadas en la revisión (sin preguntar al usuario)
+## Decisiones de diseño
 
-1. **Magnitud y cadencia:** 28 °C/2 s no superaba el promedio por minuto del
-   predictor; se usa 60 °C cada 0,5 s solo durante la ventana. Es dato
+1. **Magnitud y cadencia (decisión del usuario):** se usan 40 °C manteniendo
+   los 2 s del simulador, en vez de 28 °C o de una cadencia más rápida. El
+   promedio del minuto queda ~26 °C, sobre el umbral de 24 °C. Es dato
    sintético de demo, no una medición realista.
 2. **Salida para el Planner:** fallback `CuradorOutput` determinista cuando no
    hay evidencia/LLM, con recomendación `requires_human=True`, para que el HITL

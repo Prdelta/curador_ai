@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- Valores fijos del diseño: `ciclo_intervalo_segundos=10`, `ciclo_habilitado=True`, `demo_riesgo_segundos=15`, `demo_riesgo_temperatura_c=60.0`, `demo_riesgo_intervalo_segundos=0.5`, `ciclo_llm_timeout_segundos=20.0`, `ciclo_llm_max_llamadas=2`.
-- El worker de simulación inserta cada 2 s fuera de la ventana y cada 0,5 s dentro; marca muestras con `source='serial:simulado'`.
-- `Predictor` promedia por minuto: por eso la inyección es 60 °C a 0,5 s (28 °C a 2 s no supera 24 °C).
+- Valores fijos del diseño: `ciclo_intervalo_segundos=10`, `ciclo_habilitado=True`, `demo_riesgo_segundos=15`, `demo_riesgo_temperatura_c=40.0`, `ciclo_llm_timeout_segundos=20.0`, `ciclo_llm_max_llamadas=2`.
+- El worker de simulación inserta cada 2 s dentro y fuera de la ventana; marca muestras con `source='serial:simulado'`.
+- `Predictor` promedia por minuto: 40 °C cada 2 s durante 15 s dejan ~8 muestras altas y un promedio de ~26 °C, sobre el umbral de 24 °C (decisión del usuario).
 - Presupuesto LLM: health-check previo, timeout 20 s y máximo 2 llamadas por ciclo; sin LLM se usa fallback determinista.
 - No modificar la tabla `measurements`; `deliberaciones` y `ciclos` no tienen FK hacia ella.
 - Firmas obligatorias: `registrar_deliberacion(trace_id, ronda, agente, posicion, veredicto, path=None)`, `leer_deliberaciones(trace_id=None, path=None)`, `leer_ultima_deliberacion(path=None)`.
@@ -142,8 +142,7 @@ def test_valores_por_defecto_del_ciclo():
     assert s.ciclo_intervalo_segundos == 10
     assert s.ciclo_habilitado is True
     assert s.demo_riesgo_segundos == 15
-    assert s.demo_riesgo_temperatura_c == 60.0
-    assert s.demo_riesgo_intervalo_segundos == 0.5
+    assert s.demo_riesgo_temperatura_c == 40.0
     assert s.ciclo_llm_timeout_segundos == 20.0
     assert s.ciclo_llm_max_llamadas == 2
 ```
@@ -153,7 +152,7 @@ def test_valores_por_defecto_del_ciclo():
 Run: `pytest tests/test_config_ciclo.py -v`
 Expected: FAIL por campo desconocido.
 
-- [ ] **Step 3: Agregar los siete campos con `Field(...)` y sus equivalentes en `.env.example`**
+- [ ] **Step 3: Agregar los seis campos con `Field(...)` y sus equivalentes en `.env.example`**
 
 - [ ] **Step 4: Verificar**
 
@@ -196,7 +195,7 @@ def test_ventana_de_riesgo_expira(tmp_path, monkeypatch):
 
     activo = simulation.activar_riesgo(15, ahora=ahora)
     assert activo["activo"] is True
-    assert simulation.muestra_demo(0, ahora=ahora) == (60.0, 49, 0, 0)
+    assert simulation.muestra_demo(0, ahora=ahora) == (40.0, 49, 0, 0)
     assert simulation.estado_riesgo(ahora=ahora)["activo"] is True
 
     despues = ahora + timedelta(seconds=16)
@@ -206,8 +205,12 @@ def test_ventana_de_riesgo_expira(tmp_path, monkeypatch):
 def test_inyeccion_supera_perfil_papel():
     from app.ml.predictor import Predictor
 
-    nivel, _ = Predictor(material="papel")._riesgo(60.0, 49.0)
+    nivel, _ = Predictor(material="papel")._riesgo(40.0, 49.0)
     assert nivel == "alto"
+
+def test_promedio_del_minuto_supera_umbral():
+    muestras = [40.0] * 8 + [21.5] * 22  # 15 s a 2 s dentro de un minuto
+    assert sum(muestras) / len(muestras) > 24.0
 ```
 
 - [ ] **Step 2: Verificar que falla**
@@ -217,12 +220,12 @@ Expected: FAIL con `AttributeError: module 'app.simulation' has no attribute 'ac
 
 - [ ] **Step 3: Implementar en `app/simulation.py`**
 
-`DEMO_RIESGO_PATH = settings.data_dir / "logs" / "demo_riesgo.json"` con escritura atómica. `muestra_demo` devuelve `(60.0, 49, 0, 0)` mientras la ventana esté activa. El worker usa `muestra_demo(elapsed)` en lugar de la senoide durante la ventana y duerme `demo_riesgo_intervalo_segundos` en ese caso, 2 s fuera. Conserva `source='serial:simulado'`.
+`DEMO_RIESGO_PATH = settings.data_dir / "logs" / "demo_riesgo.json"` con escritura atómica. `muestra_demo` devuelve `(40.0, 49, 0, 0)` mientras la ventana esté activa. El worker usa `muestra_demo(elapsed)` en lugar de la senoide durante la ventana y conserva el `time.sleep(2)` y `source='serial:simulado'` en ambos casos.
 
 - [ ] **Step 4: Verificar**
 
 Run: `pytest tests/test_simulacion_demo.py -v`
-Expected: PASS (2 tests).
+Expected: PASS (3 tests).
 
 - [ ] **Step 5: Commit**
 
